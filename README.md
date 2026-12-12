@@ -42,7 +42,7 @@ v0.4 综合参考了 HUSSEL 的简洁侧栏与额度优先布局、Codex Usage D
 
 ## Windows 使用
 
-桌面快捷方式 **Codex Meter** 使用无窗口启动器，不显示 CMD。运行 `install-desktop.ps1` 可创建或更新此快捷方式，使用随项目提供的多尺寸小票图标 `codex-meter.ico`。原来的 **Follow Your Codex - Token Meter** 快捷方式会保留。关闭该次服务的最后一个仪表盘页面后约 8 秒自动退出；刷新和多个页面受到保护。后台页面通过持续连接保活，若浏览器崩溃或丢弃页面、连接断开，也会触发退出。启动后两分钟内未成功打开页面会自动退出。
+桌面快捷方式 **Codex Meter** 使用无窗口启动器，不显示 CMD。运行 `install-desktop.ps1` 可创建或更新此快捷方式。脚本会按 `codex-meter.ico` 的内容哈希命名图标，保存到 `%LOCALAPPDATA%\Codex Meter\icons\`，避免 Windows 继续显示旧图标。原来的 **Follow Your Codex - Token Meter** 快捷方式会保留。关闭该次服务的最后一个仪表盘页面后约 8 秒自动退出；刷新和多个页面受到保护。后台页面通过持续连接保活，若浏览器崩溃或丢弃页面、连接断开，也会触发退出。启动后两分钟内未成功打开页面会自动退出。
 
 此行为仅适用于桌面快捷方式（或 `node server.js --desktop`）启动的服务。之前从命令窗口启动的旧服务仍需手动关闭一次。
 
