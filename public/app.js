@@ -26,7 +26,7 @@ const translations = {
     providerTitle:"Provider billing", providerSub:"Costs, currencies, and GPT usage stay separate. Currencies are never combined.", separateBilling:"Separate cost", token:"Token", modelUsage:"No priced models detected", trendTitle:"Token trend", dailyTotal:"Daily total", hoverDetail:"Hover for detail", tokenMix:"Token mix", total:"Total", uncachedInput:"Uncached input", cachedInput:"Cached input", reasoningOutput:"of which: reasoning output", trendsTitle:"Trend analysis", trendsSub:"Find your most-used days and hours", heatTitle:"Activity heatmap", heatHint:"Darker cells mean more Token usage", projectPie:"Project share", projectPieSub:"Top ten shown separately; the rest are grouped", cacheTrend:"Daily cache hit rate", cacheHint:"Cached input ÷ all input · days without input are blank", ioTitle:"Input and output", ioSub:"Selected range · cache is part of input, reasoning is part of output", cumulative:"Cumulative usage", cumulativeHint:"Cumulative by day in this range · hover for values", weekly:"Weekly usage", localAggregate:"Aggregated in local time", efficiency:"Model cache efficiency", efficiencySub:"Cache hit rate, cached volume, and separately estimated cost per model", daily:"Daily detail", dailySub:"Input, cache, output, and usage events", dataTitle:"Data & export", dataSub:"Verifiable, portable, never uploaded", pricingTitle:"How is the estimated cost calculated?", exportTitle:"Export this range", exportSub:"CSV for analysis, Markdown for archives, JSON for the full structure.", sourceTitle:"Local Codex session metadata", sourceEmpty:"Waiting to scan", localEstimate:"Local estimate", other:"Other", noUsage:"No usage in this range", noRank:"No ranking data in this range", noProject:"No project usage in this range", noInput:"No input usage in this range", noModel:"No model usage", recentActive:"Latest {n} active days", noDaily:"No daily usage records in this range", activeDay:"Active days", dailyUsage:"Daily average", cacheReuse:"Cache reuse", noOutput:"No output", inputOutput:"Input / output {n} : 1", everyOutput:"Every output Token corresponds to {n} input Token", priceUnavailable:"No public API price", localFile:"Refreshed {time} · {count} local session files", refreshFailed:"Read failed: {message}", noFiles:"No Codex session records found in {path}. You can also use --codex-home to choose another directory.", autoRefresh:"Last sync {time} · refreshes in {seconds}s", recentReference:"Recent 7-day reference · ", tooltipTotal:"Total", events:"{n} events", cacheRate:"Cache hit rate", all:"All", weekday:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
   }
 };
-const state = { range:"30", data:null, contextData:null, timer:null, resizeTimer:null, requestId:0, nextRefresh:0, locale:document.documentElement.lang === "en" ? "en" : "zh", theme:document.documentElement.dataset.theme || "light", motion:false, trendMetric:"tokens" };
+const state = { range:"30", data:null, contextData:null, timer:null, resizeTimer:null, requestId:0, nextRefresh:0, scanTime:"", locale:document.documentElement.lang === "en" ? "en" : "zh", theme:document.documentElement.dataset.theme || "light", motion:false, trendMetric:"tokens" };
 Object.assign(translations.zh, { capacityTitle:"Codex 额度状态", tokenUsage:"Codex Token 用量", date:"日期", eventCount:"事件", costNote:"计价说明", overview:"概览", privacyCompact:"仅本地读取", overviewTitle:"使用概览", overviewSub:"用量、费用与额度。", trendsSub:"活跃时间与项目占比。", dataSub:"本地读取，可导出。", pricingTitle:"金额如何估算？", pricingScope:"输入、缓存与输出分别计价。", pricingUnknown:"有模型名但缺少单价的记录仅计入用量。自动审查采用 GPT-5.3-Codex 代理估算。", unknownModel:"未配置单价的模型", unknownModelInfo:"仅计入用量，未计价", proxyEstimate:"代理估算" });
 Object.assign(translations.en, { capacityTitle:"Codex capacity", tokenUsage:"Codex Token usage", date:"Date", eventCount:"Events", costNote:"Pricing notes", overview:"Overview", privacyCompact:"Local only", overviewTitle:"Usage at a glance", overviewSub:"Usage, cost, capacity.", trendsSub:"Activity times and project share.", dataSub:"Local, exportable, private.", pricingTitle:"How is cost estimated?", pricingScope:"Input, cached input, and output are priced separately.", pricingUnknown:"Named models without a configured rate show usage only. Auto review uses a GPT-5.3-Codex proxy estimate.", unknownModel:"Models without a configured rate", unknownModelInfo:"Usage only, not priced", proxyEstimate:"Proxy estimate" });
 Object.assign(translations.zh, { brandSubtitle:"本地用量工作台", pageTitle:"用量工作台", tokenUsage:"Token 用量", overviewTitle:"使用概览", overviewSub:"了解每一份用量的去向。", capacityTitle:"Codex 额度", localUsage:"本地记录", gptPriced:"已估算 {n} Token", apiValue:"API 等值费用", sync:"同步", classicVersion:"经典版", exportShort:"导出", exportSpreadsheet:"表格", exportDocument:"文档", exportData:"数据", syncSuccess:"用量已更新", exportStarted:"正在准备导出", themeChanged:"已切换为{theme}模式", localeChanged:"已切换为中文", projection:"30 日用量预估", noComparison:"无上一周期数据", pricingTitle:"计价说明" });
@@ -41,14 +41,16 @@ Object.assign(translations.zh, { scanIncomplete:"{n} 个历史文件读取失败
 Object.assign(translations.en, { scanIncomplete:"{n} history files could not be read; totals may be incomplete.", zstdUnavailable:"{n} compressed history files need Node.js 24+ to be read." });
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 Object.assign(translations.zh, {
-  usageTrend:"用量趋势", trendMetric:"趋势指标", trendCost:"费用", costTrend:"API 等值费用趋势",
+  rangeShort1:"1 天", rangeShort7:"7 天", rangeShort30:"30 天",
+  usageReceipt:"用量小票", usageTrend:"用量趋势", trendMetric:"趋势指标", trendCost:"费用", costTrend:"API 等值费用趋势",
   costUnit:"API 等值 · USD", costPartial:"未定价用量不计入费用", noPricedUsage:"此范围内没有可估算费用的用量",
   estimatedUsd:"估算 USD", dailyExpandHint:"展开日期，查看各模型的用量与费用。",
   dailyModel:"模型", dailyTotalTokens:"总 Token", paceAhead:"比匀速多用 {n} 个百分点", paceBehind:"比匀速少用 {n} 个百分点",
   paceEven:"接近匀速", windowElapsed:"采样时窗口已过 {n}%",
 });
 Object.assign(translations.en, {
-  usageTrend:"Usage trend", trendMetric:"Trend metric", trendCost:"Cost", costTrend:"API-equivalent cost trend",
+  rangeShort1:"1d", rangeShort7:"7d", rangeShort30:"30d", navData:"Data", costNote:"Pricing",
+  usageReceipt:"Receipt", usageTrend:"Usage trend", trendMetric:"Trend metric", trendCost:"Cost", costTrend:"API-equivalent cost trend",
   costUnit:"API equivalent · USD", costPartial:"Unpriced usage excluded from cost", noPricedUsage:"No usage with a configured price in this range",
   estimatedUsd:"Est. USD", dailyExpandHint:"Expand a date to see usage and estimated cost by model.",
   dailyModel:"Model", dailyTotalTokens:"Total tokens", paceAhead:"{n} pp above even pace", paceBehind:"{n} pp below even pace",
@@ -58,35 +60,25 @@ const t = (key, values = {}) => String(translations[state.locale]?.[key] ?? tran
 const weekdays = () => translations[state.locale].weekday;
 
 const iconPaths = {
-  trend: '<path d="M3 19V5m0 14h18M6 14l5-5 4 3 6-8m-5 0h5v5"/>',
-  sessions: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 3v18m4-12h3m-3 5h3"/>',
   data: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',
-  grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
-  ring: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.9A9 9 0 0 1 20.1 8H16z"/>',
   refresh: '<path d="M20 7a9 9 0 0 0-15-1L3 9m0-5v5h5m-4 8a9 9 0 0 0 15 1l2-3m0 5v-5h-5"/>',
   theme: '<path d="M12 3a9 9 0 1 0 0 18z"/><circle cx="12" cy="12" r="9"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
 };
-function icon(name) { return `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`; }
+function icon(name) { return `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${iconPaths[name]}</svg>`; }
 $("#refresh > span").innerHTML = icon("refresh");
 $("#themeToggle > span").innerHTML = icon("theme");
 $(".source-icon").innerHTML = icon("data");
-$$(".trend-panel h2, .heat-panel h3, .mix-panel h2, .daily-panel h3").forEach((heading) => {
-  const name = heading.closest(".heat-panel") ? "grid" : heading.closest(".mix-panel") ? "ring" : heading.closest(".daily-panel") ? "sessions" : "trend";
-  heading.insertAdjacentHTML("afterbegin", icon(name));
-});
 
 const staticCopy = {
-  ".usage-hero .section-heading h2":"tokenUsage", ".quota-hero .section-heading h2":"capacityTitle", ".cost-line span:last-child":"apiValue", ".hero-breakdown a":"costNote", ".metrics-grid article:nth-child(1)>span":"todayUse", ".metrics-grid article:nth-child(2)>span":"dailyAverage", ".metrics-grid article:nth-child(3)>span":"cacheHit", ".metrics-grid article:nth-child(4)>span":"activeDays", ".trend-panel h2":"usageTrend", ".mix-panel h2":"tokenMix", "#donut span":"total",
+  ".quota-hero .section-heading h2":"capacityTitle", ".metrics-grid article:nth-child(1)>span":"todayUse", ".metrics-grid article:nth-child(2)>span":"dailyAverage", ".metrics-grid article:nth-child(3)>span":"cacheHit", ".metrics-grid article:nth-child(4)>span":"activeDays", ".trend-panel h2":"usageTrend", ".mix-panel h2":"tokenMix", "#donut span":"total",
   "#trends-title":"trendsTitle", "#trends .section-title-row > p":"trendsSub", ".heat-panel h3":"heatTitle", "#heatHint":"heatHint", ".project-pie-panel h3":"projectPie", ".project-pie-panel p":"projectPieSub", ".extra-analysis > article:nth-child(1) h3":"cacheTrend", ".extra-analysis > article:nth-child(1) p":"cacheHint", ".extra-analysis > article:nth-child(2) h3":"ioTitle", ".extra-analysis > article:nth-child(2) p":"ioSub", ".cumulative-panel h3":"cumulative", ".weekly-pattern-heading span":"weekly", ".weekly-pattern-heading small":"localAggregate", ".extra-analysis > article:nth-child(4) h3":"efficiency", ".extra-analysis > article:nth-child(4) p":"efficiencySub", ".daily-panel h3":"daily", "#data-title":"dataTitle", ".pricing-note h3":"pricingTitle", ".pricing-note p:nth-of-type(1)":"pricingScope", ".pricing-note p:nth-of-type(2)":"pricingUnknown", ".export-card h3":"exportTitle", ".export-card p":"exportSub", ".source-card h3":"sourceTitle", "#footerStatus":"sourceEmpty"
 };
 function setStaticCopy() {
   Object.entries(staticCopy).forEach(([selector, key]) => {
     if (!key) return;
     const node = $(selector); if (!node) return;
-    const existingIcon = node.querySelector(".ui-icon");
-    if (existingIcon) node.replaceChildren(existingIcon, document.createTextNode(t(key)));
-    else node.textContent = t(key);
+    node.textContent = t(key);
   });
   const dataSub = $("#data-source .section-title-row>p"); if (dataSub) dataSub.textContent = t("dataSub");
 }
@@ -230,76 +222,18 @@ function enableChartNavigation(container, selector, columns = 1) {
 }
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-function playMotion(node, frames, duration, delay = 0) {
-  if (reducedMotion.matches) return;
-  const animation = node.animate(frames, {
-    duration, delay, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards",
-  });
-  animation.id = "codex-meter";
-}
-
 function setCount(selector, value, formatter = formatNumber) {
   const node = $(selector);
   const text = formatter(Number(value) || 0);
-  if (text === node.textContent) return;
-  node.getAnimations().filter((animation) => animation.id === "codex-meter").forEach((animation) => animation.cancel());
-  node.textContent = text;
-  if (state.motion) playMotion(node, [{ opacity: .6, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 320);
+  if (text !== node.textContent) node.textContent = text;
 }
 
-const trace = [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }];
-const grow = [{ opacity: .45, transform: "scaleY(.12)" }, { opacity: 1, transform: "scaleY(1)" }];
-const rise = [{ opacity: .35, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }];
-const chartMotion = [
-  { root: $("#trendChart"), marks: ".plot-data", frames: trace, duration: 680 },
-  { root: $("#cumulativeChart"), marks: ".trend-line", frames: trace, duration: 560 },
-  { root: $("#hourlyChart"), marks: ".hourly-fill", frames: grow, duration: 440, stagger: 5 },
-  { root: $("#weeklyPattern"), marks: ".weekday-bar rect", frames: grow, duration: 430, stagger: 20 },
-  { root: $("#cacheTrend"), marks: ".cache-bars", frames: grow, duration: 440 },
-  { root: $("#limits"), marks: ".progress > span", frames: [{ transform: "scaleX(.05)" }, { transform: "scaleX(1)" }], duration: 440, stagger: 60, once: true },
-  { root: $("#projectPie"), marks: "svg", frames: [{ opacity: .45, transform: "scale(.93)" }, { opacity: 1, transform: "scale(1)" }], duration: 420 },
-  { root: $(".mix-body"), marks: "#donut, .mix-legend", frames: rise, duration: 420, stagger: 60 },
-];
-
-function animateChart(chart) {
-  chart.root.querySelectorAll(chart.marks).forEach((mark, index) => {
-    playMotion(mark, chart.frames, chart.duration, index * (chart.stagger || 0));
-  });
-}
-
-const chartsPlayed = new WeakSet();
-const chartObserver = new IntersectionObserver((entries) => {
-  for (const entry of entries) {
-    if (!entry.isIntersecting) continue;
-    chartObserver.unobserve(entry.target);
-    chartsPlayed.add(entry.target);
-    animateChart(chartMotion.find((chart) => chart.root === entry.target));
-  }
-}, { threshold: .15 });
-
-function animateVisuals() {
-  if (reducedMotion.matches) return;
-  for (const chart of chartMotion) {
-    if (!chart.root.querySelector(chart.marks)) continue;
-    if (!chartsPlayed.has(chart.root)) {
-      chartObserver.observe(chart.root);
-    } else if (state.motion && !chart.once) {
-      const bounds = chart.root.getBoundingClientRect();
-      if (bounds.top < innerHeight && bounds.bottom > $(".topbar").getBoundingClientRect().bottom) animateChart(chart);
-    }
-  }
-}
-
-reducedMotion.addEventListener("change", () => {
+function refreshInk(node) {
   if (!reducedMotion.matches) {
-    animateVisuals();
-    return;
+    node.animate([{ opacity: .6 }, { opacity: 1 }], { duration: 100, easing: "steps(2)" });
   }
-  chartObserver.disconnect();
-  document.getAnimations()
-    .filter((animation) => animation.id === "codex-meter")
-    .forEach((animation) => animation.cancel());
-});
+}
+
 let toastTimer;
 function showToast(message) {
   const toast = $("#toast");
@@ -309,10 +243,41 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2600);
 }
 
+// Interleaved 2 of 5. Each pair of local timestamp digits specifies five bars
+// and the corresponding spaces, with a quiet zone at each end.
+function renderStamp(scannedAt) {
+  const date = new Date(scannedAt);
+  const parts = [date.getFullYear(), date.getMonth() + 1, date.getDate(),
+    date.getHours(), date.getMinutes(), date.getSeconds()].map(n => String(n).padStart(2, "0"));
+  const time = $("#receiptTime");
+  time.dateTime = date.toISOString();
+  const clock = parts.slice(3).join(":");
+  time.textContent = parts.slice(0, 3).join("-") + " " + clock;
+  const digits = parts.join("");
+  const widths = ["11331", "31113", "13113", "33111", "11313", "31311", "13311", "11133", "31131", "13131"];
+  const runs = [1, 1, 1, 1];
+  for (let pair = 0; pair < digits.length; pair += 2) {
+    for (let i = 0; i < 5; i++) {
+      runs.push(Number(widths[digits[pair]][i]), Number(widths[digits[pair + 1]][i]));
+    }
+  }
+  runs.push(3, 1, 1);
+  let x = 10;
+  let path = "";
+  runs.forEach((width, index) => {
+    if (index % 2 === 0) path += `M${x} 0h${width}v32h-${width}Z`;
+    x += width;
+  });
+  const barcode = $("#barcode");
+  barcode.setAttribute("viewBox", `0 0 ${x + 10} 32`);
+  barcode.innerHTML = `<path fill="currentColor" d="${path}"/>`;
+  return clock;
+}
+
 function renderSummary(data) {
   const gptCost = data.cost.providers?.openai || data.cost;
   const money = (cost) => cost.pricedTokens ? formatMoney(cost.amount ?? cost.usd, cost.currency || "USD") : t("unpriced");
-  $("#estimatedCost").textContent = data.totals.total ? money(gptCost) : "—";
+  $("#estimatedCost").textContent = data.totals.total ? (gptCost.pricedTokens ? "≈ " : "") + money(gptCost) : "—";
   $("#rangeLabel").textContent = data.range === "1" ? t("last24Hours") : data.range === "all" ? t("allHistory") : t("recent", { n:data.range });
   $("#costCoverage").textContent = gptCost.pricedTokens ? t("gptPriced", { n:formatNumber(gptCost.pricedTokens) }) : t("noGpt");
   $("#costParts").textContent = `GPT / Codex: ${t("input")} $${(gptCost.input ?? data.cost.inputUsd).toFixed(2)} · ${t("cached")} $${(gptCost.cached ?? data.cost.cachedUsd).toFixed(2)} · ${t("output")} $${(gptCost.output ?? data.cost.outputUsd).toFixed(2)}` + (data.cost.unknownModels.length ? ` · ${t("unknownModel")}：${t("unknownModelInfo")}` : "");
@@ -322,7 +287,10 @@ function renderSummary(data) {
   setCount("#cacheRate", data.totals.input ? data.totals.cached / data.totals.input * 100 : 0, (value) => data.totals.input ? `${value.toFixed(1)}%` : "—");
   setCount("#activeDays", data.insights.activeDays, formatFull);
   $("#streak").textContent = t("streak", { n:data.insights.streak });
-  $("#totalFoot").textContent = `${formatNumber(data.totals.input)} ${t("input")} · ${formatNumber(data.totals.output)} ${t("output")}`;
+  setCount("#receiptInput", Math.max(0, data.totals.input - data.totals.cached), formatFull);
+  setCount("#receiptCached", data.totals.cached, formatFull);
+  setCount("#receiptOutput", data.totals.output, formatFull);
+  $("#totalTokens").title = formatFull(data.totals.total);
   $("#todayFoot").textContent = data.today.total ? `≈ ${money(data.todayCost)} · ${t("apiValue")}` : t("noToday");
   const comparison = data.insights.comparison;
   if (!comparison || comparison.percent === null) $("#comparison").textContent = t("noComparison");
@@ -387,7 +355,7 @@ function renderTrend(data) {
   const width = container.clientWidth || 780;
   const height = container.clientHeight || 245;
   const costMode = state.trendMetric === "cost";
-  const pad = { top: 12, right: 3, bottom: 22, left: costMode ? 54 : 46 };
+  const pad = { top: 12, right: 6, bottom: 28, left: costMode ? 64 : 54 };
   const isHourly = data.timeline?.granularity === "hour";
   const daily = isHourly ? data.timeline.buckets : data.daily;
   const rowLabel = (item) => isHourly ? `${formatHour(item.startAt, true)} – ${formatHour(item.endAt, true)}` : item.date;
@@ -430,7 +398,7 @@ function renderTrend(data) {
     if (index === 0 || totals[index - 1] === null) segments.push([]);
     segments.at(-1).push(point);
   });
-  const tickCount = Math.min(daily.length, Math.max(2, Math.floor(width / 83)));
+  const tickCount = Math.min(daily.length, Math.max(2, Math.floor((width - pad.left) / 95) + 1));
   const labelIndices = Array.from({ length: tickCount }, (_, tick) => Math.round(tick * (daily.length - 1) / Math.max(1, tickCount - 1)));
   const hours = width < 360 ? [0, 12, 24] : [0, 6, 12, 18, 24];
   const labels = isHourly ? hours.map((hour) => {
@@ -441,7 +409,7 @@ function renderTrend(data) {
   ).join("");
   container.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="group" aria-label="${chartLabel}">
     ${[0, .25, .5, .75, 1].map((tick) => { const y = pad.top + (1 - tick) * (height - pad.top - pad.bottom); return `<line class="grid-line" x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}"/><text x="${pad.left - 9}" y="${y + 4}" text-anchor="end">${axisLabel(max * tick)}</text>`; }).join("")}
-    <defs><linearGradient id="curveFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--chart-a)" stop-opacity=".18"/><stop offset="100%" stop-color="var(--chart-a)" stop-opacity=".01"/></linearGradient></defs>
+    <defs><pattern id="curveFill" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="1.4" height="1.4" fill="var(--ink)" opacity=".62"/></pattern></defs>
     <g class="plot-data">${segments.map((segment) => {
       const first = segment[0], last = segment.at(-1);
       if (segment.length === 1) return `<circle class="trend-sample" r="3" cx="${first.x}" cy="${first.y}"/>`;
@@ -479,10 +447,20 @@ function renderMix(data) {
     { label: t("cachedInput"), value: data.totals.cached, color: "var(--chart-b)" },
     { label: t("output"), value: data.totals.output, color: "var(--chart-c)" },
   ];
-  const denominator = Math.max(1, parts.reduce((sum, part) => sum + part.value, 0));
+  const denominator = parts.reduce((sum, part) => sum + part.value, 0);
+  const donut = $("#donut");
   let cursor = 0;
-  const segments = parts.map((part) => { const start = cursor; cursor += part.value / denominator * 360; return `${part.color} ${start}deg ${cursor}deg`; });
-  $("#donut").style.background = data.totals.total ? `conic-gradient(${segments.join(",")})` : "var(--panel-soft)";
+  const arcs = parts.filter((part) => part.value > 0).map((part) => {
+    const start = cursor;
+    const share = part.value / denominator * 100;
+    cursor += share;
+    return `<circle cx="50" cy="50" r="43" stroke="${part.color}" pathLength="100" stroke-dasharray="${share} 100" stroke-dashoffset="${-start}"/>`;
+  });
+  donut.querySelector(".mix-ring")?.remove();
+  donut.insertAdjacentHTML("afterbegin", `<svg class="mix-ring" viewBox="0 0 100 100" fill="none" stroke-width="12" aria-hidden="true">
+    <g transform="rotate(-90 50 50)">${arcs.join("") || '<circle cx="50" cy="50" r="43" stroke="var(--chart-d)"/>'}</g>
+  </svg>`);
+  donut.setAttribute("aria-label", `${t("tokenMix")} · ${formatFull(data.totals.total)} Token`);
   setCount("#donutTotal", data.totals.total);
   $("#mixLegend").innerHTML = parts.map((part) => `<div class="mix-row"><i style="background:${part.color}"></i><span>${part.label}</span><b>${formatNumber(part.value)}</b></div>`).join("")
     + `<div class="mix-row reasoning-note"><i style="background:var(--chart-d)"></i><span>${t("reasoningOutput")}</span><b>${formatNumber(data.totals.reasoning)}</b></div>`;
@@ -544,7 +522,10 @@ function renderProjectPie(data) {
     $("#projectPieLegend").innerHTML = "";
     return;
   }
-  const colors = ["var(--pie-1)","var(--pie-2)","var(--pie-3)","var(--pie-4)","var(--pie-5)","var(--pie-6)","var(--pie-7)","var(--pie-8)","var(--pie-9)","var(--pie-10)","var(--pie-other)"];
+  const colors = rows.map((_, i) => {
+    const ink = 100 - 80 * i / Math.max(1, rows.length - 1);
+    return `color-mix(in srgb, var(--ink) ${ink}%, var(--panel))`;
+  });
   let angle = -Math.PI/2;
   const slices = rows.map((row,i) => {
     const end = angle+row.value/total*Math.PI*2;
@@ -631,7 +612,7 @@ $("#trendMode").addEventListener("change", (event) => {
   state.trendMetric = event.target.value;
   hideTooltip();
   renderTrend(state.data);
-  animateChart(chartMotion[0]);
+  refreshInk($("#trendChart"));
 });
 
 function updateExports() {
@@ -648,13 +629,24 @@ function updateExportAvailability() {
 
 function renderEfficiencyCharts(data) {
   const rows = data.daily;
-  const width = Math.max(280, $("#cacheTrend").clientWidth || 600);
-  const height = 220, left = 42, right = 16, bottom = 186;
-  const slot = (width-left-right) / Math.max(1,rows.length);
-  $("#cacheTrend").innerHTML = !rows.some((row) => row.usage.input) ? `<div class="empty">${t("noInput")}</div>` : `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${t("cacheRate")}, 0 to 100 percent">
-    ${[0,50,100].map((n) => `<line class="grid-line" x1="${left}" x2="${width-right}" y1="${bottom-n*1.6}" y2="${bottom-n*1.6}"/><text x="34" y="${bottom-n*1.6+4}" text-anchor="end">${n}%</text>`).join("")}
-    <g class="cache-bars">${rows.map((row,i) => { const rate = row.usage.input ? Math.min(100,row.usage.cached/row.usage.input*100) : null; return rate === null ? "" : `<rect x="${left+i*slot+slot*.18}" y="${bottom-rate*1.6}" width="${slot*.64}" height="${Math.max(1,rate*1.6)}" rx="2" fill="var(--chart-a)" tabindex="0"><title>${row.date} · ${rate.toFixed(1)}% · ${t("cached")} ${formatFull(row.usage.cached)} / ${t("input")} ${formatFull(row.usage.input)}</title></rect>`; }).join("")}</g>
-    <text x="${left}" y="213">${formatDate(rows[0].date)}</text><text x="${width-right}" y="213" text-anchor="end">${formatDate(rows.at(-1).date)}</text></svg>`;
+  const width = Math.max(240, $("#cacheTrend").clientWidth || 600);
+  const left = 44, right = width - 12, bottom = 186;
+  const slot = (right - left) / Math.max(1, rows.length);
+  const barWidth = Math.min(48, slot * .68);
+  const bars = rows.map(({ date, usage }, index) => {
+    if (!usage.input) return "";
+    const rate = Math.min(100, usage.cached / usage.input * 100);
+    const height = Math.max(1, rate * 1.6);
+    const x = left + (index + .5) * slot - barWidth / 2;
+    const label = `${date} · ${rate.toFixed(1)}% · ${t("cached")} ${formatFull(usage.cached)} / ${t("input")} ${formatFull(usage.input)}`;
+    return `<rect x="${x}" y="${bottom-height}" width="${barWidth}" height="${height}" fill="var(--chart-a)" tabindex="0" aria-label="${label}"><title>${label}</title></rect>`;
+  }).join("");
+  $("#cacheTrend").innerHTML = !bars ? `<div class="empty">${t("noInput")}</div>` : `<svg viewBox="0 0 ${width} 220" role="group" aria-label="${t("cacheRate")} · 0–100%">
+    ${[0,50,100].map((n) => `<line class="grid-line" x1="${left}" x2="${right}" y1="${bottom-n*1.6}" y2="${bottom-n*1.6}"/><text x="${left-8}" y="${bottom-n*1.6+4}" text-anchor="end">${n}%</text>`).join("")}
+    <g class="cache-bars">${bars}</g>
+    ${rows.length === 1 ? `<text x="${(left+right)/2}" y="213" text-anchor="middle">${formatDate(rows[0].date)}</text>`
+      : `<text x="${left}" y="213">${formatDate(rows[0].date)}</text><text x="${right}" y="213" text-anchor="end">${formatDate(rows.at(-1).date)}</text>`}
+  </svg>`;
   const total = data.totals.input + data.totals.output;
   const parts = [{label:t("input"),value:data.totals.input,color:"var(--chart-a)"},{label:t("output"),value:data.totals.output,color:"var(--chart-b)"}];
   $("#ioBreakdown").innerHTML = total ? `<div class="io-stacked" role="img" aria-label="${t("input")} ${formatFull(data.totals.input)} Token, ${t("output")} ${formatFull(data.totals.output)} Token">${parts.map((p) => `<span style="width:${p.value/total*100}%;background:${p.color}"></span>`).join("")}</div>${parts.map((p) => `<div class="io-row"><span>${p.label}</span><strong>${formatNumber(p.value)}</strong><small>${(p.value/total*100).toFixed(1)}%</small></div>`).join("")}<p class="context-strip">${t("everyOutput", { n:data.totals.output ? (data.totals.input/data.totals.output).toFixed(1) : "—" })}</p>` : `<div class="empty">${t("noUsage")}</div>`;
@@ -665,14 +657,17 @@ function renderExtraAnalysis(data, timelineData = data) {
   let sum = 0;
   const values = timelineData.daily.map((row) => (sum += row.usage.total));
   const width = Math.max(240, $("#cumulativeChart").clientWidth || 640);
-  const height = 220, pad = { left: 55, right: 18, top: 15, bottom: 30 };
+  const height = 220, pad = { left: 60, right: 12, top: 15, bottom: 30 };
   const pts = chartPoints(values, width, height, pad, Math.max(1, sum) * 1.1);
   $("#cumulativeTotal").textContent = formatNumber(sum) + " Token";
-  $("#cumulativeChart").innerHTML = !sum ? `<div class="empty">${t("noUsage")}</div>` : `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${t("cumulative")} ${formatFull(sum)} Token">
-    ${[0,.5,1].map((r) => { const y = pad.top + (1-r)*(height-pad.top-pad.bottom); return `<line class="grid-line" x1="55" x2="${width-18}" y1="${y}" y2="${y}"/><text x="46" y="${y+4}" text-anchor="end">${formatNumber(sum*1.1*r)}</text>`; }).join("")}
+  $("#cumulativeChart").innerHTML = !sum ? `<div class="empty">${t("noUsage")}</div>` : `<svg viewBox="0 0 ${width} ${height}" role="group" aria-label="${t("cumulative")} ${formatFull(sum)} Token">
+    ${[0,.5,1].map((r) => { const y = pad.top + (1-r)*(height-pad.top-pad.bottom); return `<line class="grid-line" x1="${pad.left}" x2="${width-pad.right}" y1="${y}" y2="${y}"/><text x="${pad.left-8}" y="${y+4}" text-anchor="end">${formatNumber(sum*1.1*r)}</text>`; }).join("")}
     <path class="trend-line" d="${pathFromPoints(pts)}"/>
+    <rect x="${pts.at(-1).x-3}" y="${pts.at(-1).y-3}" width="6" height="6" fill="var(--ink)"/>
     ${pts.map((p,i) => `<circle cx="${p.x}" cy="${p.y}" r="7" fill="transparent" tabindex="0" aria-label="${timelineData.daily[i].date} · ${t("cumulativeValue")} ${formatFull(values[i])} Token"><title>${timelineData.daily[i].date} · ${t("cumulativeValue")} ${formatFull(values[i])} Token</title></circle>`).join("")}
-    <text x="55" y="215">${formatDate(timelineData.daily[0].date)}</text><text x="${width-18}" y="215" text-anchor="end">${formatDate(timelineData.daily.at(-1).date)}</text></svg>`;
+    ${pts.length === 1 ? `<text x="${pts[0].x}" y="213" text-anchor="middle">${formatDate(timelineData.daily[0].date)}</text>`
+      : `<text x="${pad.left}" y="213">${formatDate(timelineData.daily[0].date)}</text><text x="${width-pad.right}" y="213" text-anchor="end">${formatDate(timelineData.daily.at(-1).date)}</text>`}
+  </svg>`;
   const activeRows = timelineData.daily.filter((row) => row.usage.total > 0);
   const peak = activeRows.reduce((best, row) => !best || row.usage.total > best.usage.total ? row : best, null);
   const inputOutput = timelineData.totals.output ? timelineData.totals.input / timelineData.totals.output : null;
@@ -682,25 +677,50 @@ function renderExtraAnalysis(data, timelineData = data) {
   for (const row of timelineData.daily) weekdayTotals[(new Date(`${row.date}T00:00:00`).getDay() + 6) % 7] += row.usage.total;
   const weekdayMax = Math.max(...weekdayTotals, 1);
   const weeklyWidth = Math.max(240, $("#weeklyPattern").clientWidth || 760);
-  const weeklyHeight = 210, weeklyPad = { top: 28, right: 14, bottom: 34, left: 44 };
+  const weeklyHeight = 210, weeklyPad = { top: 28, right: 12, bottom: 34, left: 60 };
   const weeklyBottom = weeklyHeight - weeklyPad.bottom;
   const weeklyChartWidth = weeklyWidth - weeklyPad.left - weeklyPad.right;
   const weeklySlot = weeklyChartWidth / 7;
   const weeklyBarWidth = Math.min(48, weeklySlot * .56);
-  $("#weeklyPattern").innerHTML = `<svg viewBox="0 0 ${weeklyWidth} ${weeklyHeight}" preserveAspectRatio="none" role="img" aria-label="${t("weekly")} Token">
+  $("#weeklyPattern").innerHTML = `<svg viewBox="0 0 ${weeklyWidth} ${weeklyHeight}" preserveAspectRatio="none" role="group" aria-label="${t("weekly")} Token">
     ${[0,.25,.5,.75,1].map((ratio) => { const y = weeklyPad.top + (1 - ratio) * (weeklyBottom - weeklyPad.top); return `<line class="grid-line" x1="${weeklyPad.left}" x2="${weeklyWidth - weeklyPad.right}" y1="${y}" y2="${y}"/><text x="${weeklyPad.left - 8}" y="${y + 4}" text-anchor="end">${formatNumber(weekdayMax * ratio)}</text>`; }).join("")}
-    ${weekdayTotals.map((value, index) => { const height = value / weekdayMax * (weeklyBottom - weeklyPad.top); const x = weeklyPad.left + index * weeklySlot + (weeklySlot - weeklyBarWidth) / 2; const y = weeklyBottom - height; return `<g class="weekday-bar" tabindex="0" aria-label="${weekdays()[index]}, ${formatFull(value)} Token"><title>${weekdays()[index]} · ${formatFull(value)} Token</title><rect x="${x}" y="${y}" width="${weeklyBarWidth}" height="${value ? Math.max(2, height) : 0}" rx="5"/><text class="weekday-value" visibility="${weeklySlot < 45 ? 'hidden' : 'visible'}" x="${x + weeklyBarWidth / 2}" y="${Math.max(weeklyPad.top - 7, y - 7)}" text-anchor="middle">${value ? formatNumber(value) : ""}</text><text x="${x + weeklyBarWidth / 2}" y="${weeklyHeight - 10}" text-anchor="middle">${weekdays()[index]}</text></g>`; }).join("")}
+    ${weekdayTotals.map((value, index) => {
+      const height = value ? Math.max(2, value / weekdayMax * (weeklyBottom - weeklyPad.top)) : 0;
+      const center = weeklyPad.left + (index + .5) * weeklySlot;
+      const y = weeklyBottom - height;
+      const day = weekdays()[index];
+      const caption = weeklySlot >= 32 ? day : state.locale === "en" ? day.slice(0, 2) : day.slice(-1);
+      return `<g class="weekday-bar" tabindex="0" aria-label="${day}, ${formatFull(value)} Token">
+        <title>${day} · ${formatFull(value)} Token</title>
+        <rect x="${center-weeklyBarWidth/2}" y="${y}" width="${weeklyBarWidth}" height="${height}"/>
+        <text class="weekday-value" x="${center}" y="${y-7}" text-anchor="middle">${value && weeklySlot >= 56 ? formatNumber(value) : ""}</text>
+        <text x="${center}" y="${weeklyHeight-10}" text-anchor="middle">${caption}</text>
+      </g>`;
+    }).join("")}
   </svg>`;
   enableChartNavigation($("#cumulativeChart"), "circle[tabindex]");
   enableChartNavigation($("#cacheTrend"), "rect[tabindex]");
   enableChartNavigation($("#weeklyPattern"), ".weekday-bar");
   $("#modelShare").innerHTML = data.models.length ? data.models.map((row) => {
-    const cacheRate = row.cacheRate;
+    const { cacheRate, usage } = row;
     const unknown = row.pricingStatus === "unpriced";
-    const cost = unknown ? "—" : row.pricingStatus === "proxy" ? `≈ ${formatMoney(row.estimatedCost, row.currency)} · ${t("proxyEstimate")}` : formatMoney(row.estimatedCost, row.currency);
-    const provider = unknown ? t("unknownModelInfo") : `${row.provider}${row.pricingReference ? ` · ${row.pricingReference}` : ""}`;
-    const name = row.name;
-    return `<div class="model-efficiency-row"><div class="model-efficiency-head"><div><span>${escapeHtml(name)}</span><small>${escapeHtml(provider)}</small></div><b>${cacheRate === null ? "—" : `${cacheRate.toFixed(1)}%`}</b></div><div class="rank-bar cache-rate"><span style="width:${cacheRate || 0}%"></span></div><div class="model-efficiency-meta"><span>${t("cached")} ${formatNumber(row.usage.cached)} / ${t("input")} ${formatNumber(row.usage.input)}</span><span>${formatNumber(row.usage.total)} Token</span><strong>${cost}</strong></div></div>`;
+    const proxy = row.pricingStatus === "proxy";
+    const cost = unknown ? "—" : `${proxy ? "≈ " : ""}${formatMoney(row.estimatedCost, row.currency)}`;
+    const provider = unknown ? t("unknownModelInfo")
+      : [row.provider, proxy && t("proxyEstimate"), row.pricingReference].filter(Boolean).join(" · ");
+    const rateLabel = cacheRate == null ? "—" : `${cacheRate.toFixed(1)}%`;
+    return `<div class="model-efficiency-row">
+      <div class="model-efficiency-head">
+        <div><span>${escapeHtml(row.name)}</span><small>${escapeHtml(provider)}</small></div>
+        <b title="${t("cacheRate")}">${rateLabel}</b>
+      </div>
+      <div class="rank-bar cache-rate" aria-hidden="true"><span style="width:${cacheRate || 0}%"></span></div>
+      <div class="model-efficiency-meta">
+        <span title="${t("cached")} ${formatFull(usage.cached)} / ${t("input")} ${formatFull(usage.input)}">${t("cached")} ${formatNumber(usage.cached)} / ${t("input")} ${formatNumber(usage.input)}</span>
+        <span title="${formatFull(usage.total)} Token">${formatNumber(usage.total)} Token</span>
+        <strong>${cost}</strong>
+      </div>
+    </div>`;
   }).join("") : `<div class="empty">${t("noModel")}</div>`;
   $("#efficiencySummary").textContent = `${t("cacheRate")} = ${t("cached")} ÷ ${t("input")} · ${state.locale === "en" ? "Average per event" : "平均每个用量事件"} ${formatNumber(data.eventCount ? data.totals.total/data.eventCount : 0)} Token`;
 }
@@ -718,9 +738,6 @@ function setActiveNavigation(target) {
     button.classList.toggle("active", active);
     if (active) {
       button.setAttribute("aria-current","location");
-      const center = `${button.offsetLeft + button.offsetWidth / 2}px`;
-      if (primaryNav.style.getPropertyValue("--nav-center") !== center) primaryNav.style.setProperty("--nav-center", center);
-      primaryNav.classList.add("has-marker");
     } else button.removeAttribute("aria-current");
   }
 }
@@ -754,6 +771,10 @@ function render(data) {
   document.body.classList.remove("is-loading");
   document.body.setAttribute("aria-busy", "false");
   $("#appVersion").textContent = `v${data.app.version}`;
+  if (data !== state.data) {
+    state.scanTime = renderStamp(data.scannedAt);
+    state.nextRefresh = Date.now() + 30_000;
+  }
   state.data = data;
   const useContextTimeline = data.range === "1" && state.contextData?.daily?.length > 1;
   const timelineData = useContextTimeline ? state.contextData : data;
@@ -761,10 +782,8 @@ function render(data) {
   $("#cacheHint").textContent = useContextTimeline ? t("recentReference") + `${t("cachedInput")} ÷ ${t("input")}` : t("cacheHint");
   $("#cumulativeHint").textContent = useContextTimeline ? t("recentReference") + t("cumulativeHint").split(" · ")[0] : t("cumulativeHint");
   renderSummary(data); renderLimits(data); renderTrend(data); renderMix(data); renderHeatmap(timelineData); renderHourly(timelineData, useContextTimeline); renderProjectPie(data); renderDaily(data); renderExtraAnalysis(data, timelineData); updateExports(); scheduleScrollUpdate();
-  const stamp = new Date(data.scannedAt).toLocaleTimeString(state.locale === "en" ? "en-US" : "zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  state.nextRefresh = Date.now() + 30_000;
   updateClock();
-  $("#footerStatus").textContent = t("localFile", { time:stamp, count:data.fileCount });
+  $("#footerStatus").textContent = t("localFile", { time:state.scanTime, count:data.fileCount });
   $("#sourcePath").textContent = (data.sourceDirs || [data.sessionsDir]).join(" · ");
   $("#sourcePath").title = $("#sourcePath").textContent;
   const notice = $("#notice");
@@ -774,7 +793,7 @@ function render(data) {
   }
   else if (!data.fileCount) { notice.textContent = t("noFiles", { path:data.sessionsDir }); notice.classList.remove("hidden"); }
   else notice.classList.add("hidden");
-  animateVisuals();
+  if (state.motion) refreshInk($(".feature"));
 }
 
 async function refresh({ animate = false, notify = false } = {}) {
@@ -860,7 +879,9 @@ navButtons.forEach((button) => button.addEventListener("click", () => {
   setActiveNavigation(navigationTarget);
   clearTimeout(navigationTimeout);
   navigationTimeout = setTimeout(releaseNavigation, 1400);
-  document.getElementById(button.dataset.target).scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth", block: "start" });
+  const behavior = reducedMotion.matches ? "instant" : "smooth";
+  if (navigationTarget === "overview") window.scrollTo({ top: 0, behavior });
+  else document.getElementById(navigationTarget).scrollIntoView({ behavior, block: "start" });
 }));
 $("#refresh").addEventListener("click", () => refresh({ animate:true, notify:true }));
 function savePreference(key, value) {
@@ -872,8 +893,7 @@ window.addEventListener("resize", () => { scheduleScrollUpdate(); clearTimeout(s
 
 function updateClock() {
   if (!state.data) return;
-  const stamp = new Date(state.data.scannedAt).toLocaleTimeString(state.locale === "en" ? "en-US" : "zh-CN", {hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  $("#headerStatus").textContent = t("autoRefresh", { time:stamp, seconds:Math.max(0, Math.ceil((state.nextRefresh-Date.now())/1000)) });
+  $("#headerStatus").textContent = t("autoRefresh", { time:state.scanTime, seconds:Math.max(0, Math.ceil((state.nextRefresh-Date.now())/1000)) });
 }
 
 document.body.setAttribute("aria-busy", "true");

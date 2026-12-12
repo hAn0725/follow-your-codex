@@ -9,3 +9,10 @@ follow your codex is an independent implementation. Its design and Codex event-a
 - [codex-ops](https://github.com/ChenLuoi/codex-ops). Studied for defensive handling of evolving Codex usage and rate-limit records; no source code was copied from this project.
 
 The application code in this repository was written for follow your codex and is distributed under the MIT License in [LICENSE](LICENSE).
+
+## Bundled fonts
+
+Both variable fonts are local WOFF2 subsets of the Google Fonts sources, distributed under the SIL Open Font License 1.1.
+
+- [JetBrains Mono](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono) (Latin and symbols). Copyright 2020 The JetBrains Mono Project Authors. [License](public/fonts/OFL-JetBrainsMono.txt)
+- [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) (Chinese interface text and punctuation). Copyright 2014–2021 Adobe, with Reserved Font Name 'Source'. [License](public/fonts/OFL-NotoSansSC.txt)

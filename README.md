@@ -11,8 +11,8 @@ Codex Meter 支持 GPT-6.3 Astra、GPT-6.2 Sol 和 GPT-6.2 Astra，并按 Codex 
 - 零第三方运行时依赖：使用 Node.js 24+，原生支持 Zstandard 压缩历史日志
 - 本地网页仪表盘，仅监听 `127.0.0.1`
 - 1 天为截至当前时刻的滚动 24 小时，趋势按小时展示；7 天、30 天和全部历史按自然日展示
-- 输入、缓存输入、输出与推理 Token 构成，支持堆叠趋势图
-- 最新的 Codex 主/次额度窗口和重置倒计时
+- 非缓存输入、缓存输入、输出与推理 Token 构成，趋势图可切换 Token 用量和估算费用
+- Codex 额度余量、重置时间和使用进度
 - 日均、周期环比、活跃天数、连续活跃、高峰日期和 30 日趋势预测
 - 星期 × 小时活跃热力图，快速发现高消耗时段
 - 项目消耗占比、模型缓存效率与每日用量明细，支持 GPT-6.3 Astra 及已有 GPT / Codex 模型
@@ -22,7 +22,9 @@ Codex Meter 支持 GPT-6.3 Astra、GPT-6.2 Sol 和 GPT-6.2 Astra，并按 Codex 
 
 ## 设计取舍
 
-新版首页仅统计 GPT / Codex 的 Token 与美元 API 等值花费，右侧显示额度状态，下方提供轻量统计卡片和平滑面积曲线。DeepSeek、MiMo、GLM、Qwen、`openrouter/stealth-union-alpha` 及无法识别模型名的用量会在进入仪表盘统计、排行、趋势与导出前过滤。API 等值花费按模型的非缓存输入、缓存输入和输出分别计算；标准短上下文参考单价核对于 2026-10-03，来源为 OpenAI 官方价格页。GPT-6 Astra、GPT-6 Sol、GPT-6.1 Sol、GPT-6 Luna 已使用对应规则。不包含阶梯长上下文、快速模式、工具附加费、活动优惠或区域附加费；有模型名但缺少单价的记录只计入用量。计价规则位于 src/pricing.js。
+首页采用 [Thermal Receipt](https://github.com/Yunshiro/yunn-design/blob/main/systems/thermal-receipt/DESIGN.md) 风格。左侧展示用量或估算费用趋势，右侧小票逐项列出非缓存输入、缓存输入和输出。条码仅编码本地同步时间。手机上小票排在趋势图上方。
+
+仪表盘仅统计 GPT / Codex 的 Token 与美元 API 等值花费。DeepSeek、MiMo、GLM、Qwen、`openrouter/stealth-union-alpha` 及无法识别模型名的用量会在进入仪表盘统计、排行、趋势与导出前过滤。API 等值花费按模型的非缓存输入、缓存输入和输出分别计算；标准短上下文参考单价核对于 2026-10-03，来源为 OpenAI 官方价格页。GPT-6 Astra、GPT-6 Sol、GPT-6.1 Sol、GPT-6 Luna 已使用对应规则。不包含阶梯长上下文、快速模式、工具附加费、活动优惠或区域附加费；有模型名但缺少单价的记录只计入用量。计价规则位于 src/pricing.js。
 
 GPT-6.1 Terra 的标准短上下文价格于 2026-10-27 单独核对：[输入 $1、缓存输入 $0.05、输出 $5 / 百万 Token](https://developers.openai.com/api/docs/models/gpt-6.1-terra)。这仍是 API 等值参考，并非订阅实付费用。
 
@@ -40,7 +42,7 @@ v0.4 综合参考了 HUSSEL 的简洁侧栏与额度优先布局、Codex Usage D
 
 ## Windows 使用
 
-桌面快捷方式 **Codex Meter** 使用无窗口启动器，不显示 CMD。运行 `install-desktop.ps1` 可创建或更新此快捷方式；原来的 **Follow Your Codex - Token Meter** 快捷方式会保留。关闭该次服务的最后一个仪表盘页面后约 8 秒自动退出；刷新和多个页面受到保护。后台页面通过持续连接保活，若浏览器崩溃或丢弃页面、连接断开，也会触发退出。启动后两分钟内未成功打开页面会自动退出。
+桌面快捷方式 **Codex Meter** 使用无窗口启动器，不显示 CMD。运行 `install-desktop.ps1` 可创建或更新此快捷方式，使用随项目提供的多尺寸小票图标 `codex-meter.ico`。原来的 **Follow Your Codex - Token Meter** 快捷方式会保留。关闭该次服务的最后一个仪表盘页面后约 8 秒自动退出；刷新和多个页面受到保护。后台页面通过持续连接保活，若浏览器崩溃或丢弃页面、连接断开，也会触发退出。启动后两分钟内未成功打开页面会自动退出。
 
 此行为仅适用于桌面快捷方式（或 `node server.js --desktop`）启动的服务。之前从命令窗口启动的旧服务仍需手动关闭一次。
 

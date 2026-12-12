@@ -20,4 +20,4 @@ The dashboard provides Token and API-equivalent cost trends, quota windows with 
 
 ## Brand Commitments
 
-Use the Codex Meter name and existing mark. The November 27 redesign takes direction from Awwwards' homepage typography, spacing, and palette.
+Keep the Codex Meter name and bar mark. Follow the Thermal Receipt design in docs/DESIGN.md across both languages and themes.

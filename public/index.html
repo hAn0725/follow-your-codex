@@ -7,6 +7,7 @@
     <title>Codex Meter</title>
     <meta name="description" content="A clear view of your local Codex token usage, estimated cost, and capacity." />
     <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+    <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script src="/preferences.js"></script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
@@ -15,19 +16,29 @@
     <div class="app-shell">
       <header class="topbar">
         <div class="topbar-inner">
-        <a class="brand" href="#overview"><img src="/mark.svg" alt="" width="29" height="29" /><strong>Codex Meter</strong></a>
-        <nav class="primary-nav" aria-label="主导航" data-i18n-aria="mainNav">
-          <button type="button" class="active" aria-current="location" data-target="overview" data-i18n="navOverview">概览</button>
-          <button type="button" data-target="trends" data-i18n="navTrends">趋势分析</button>
-          <button type="button" data-target="data-source" data-i18n="navData">数据与导出</button>
-        </nav>
-        <div class="view-preferences" role="group" aria-label="界面偏好" data-i18n-aria="viewPreferences">
-          <button id="themeToggle" class="quiet-button" type="button" aria-pressed="false"><span aria-hidden="true"></span><b>浅色</b></button>
-          <button id="localeToggle" class="quiet-button" type="button" aria-pressed="false">EN</button>
-        </div>
+          <a class="brand" href="#overview"><img src="/mark.svg" alt="" width="29" height="29" /><strong>Codex Meter</strong></a>
+          <nav class="primary-nav" aria-label="主导航" data-i18n-aria="mainNav">
+            <button type="button" class="active" aria-current="location" data-target="overview" data-i18n="navOverview">概览</button>
+            <button type="button" data-target="trends" data-i18n="navTrends">趋势分析</button>
+            <button type="button" data-target="data-source" data-i18n="navData">数据与导出</button>
+          </nav>
+          <div class="view-preferences" role="group" aria-label="界面偏好" data-i18n-aria="viewPreferences">
+            <button id="themeToggle" class="quiet-button" type="button" aria-pressed="false"><span aria-hidden="true"></span><b>浅色</b></button>
+            <button id="localeToggle" class="quiet-button" type="button" aria-pressed="false">EN</button>
+          </div>
           <div class="top-actions">
-            <div id="rangeSwitch" class="range-switch" role="group" aria-label="统计范围" data-i18n-aria="rangeLabel"><input id="rangeSlider" type="range" min="0" max="3" step="1" value="2" aria-label="统计范围" /><div class="range-track" aria-hidden="true"><i></i></div><div class="range-labels" aria-hidden="true"><span data-range-value="0" data-i18n="range1">1 天</span><span data-range-value="1" data-i18n="range7">7 天</span><span data-range-value="2" data-i18n="range30">30 天</span><span data-range-value="3" data-i18n="rangeAll">全部</span></div></div>
-            <button id="refresh" class="primary-button" type="button"><span>↻</span><b data-i18n="sync">同步数据</b></button><details id="headerExport" class="export-menu"><summary aria-label="导出" data-i18n-aria="exportShort"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg><span data-i18n="exportShort">导出</span></summary><div class="export-options"><a data-export="csv" href="/api/export?range=30&amp;format=csv">CSV <small data-i18n="exportSpreadsheet">表格</small></a><a data-export="md" href="/api/export?range=30&amp;format=md">Markdown <small data-i18n="exportDocument">文档</small></a><a data-export="json" href="/api/export?range=30&amp;format=json">JSON <small data-i18n="exportData">数据</small></a></div></details>
+            <div id="rangeSwitch" class="range-switch" role="group" aria-label="统计范围" data-i18n-aria="rangeLabel">
+              <input id="rangeSlider" type="range" min="0" max="3" step="1" value="2" aria-label="统计范围" />
+              <div class="range-track" aria-hidden="true"><i></i></div>
+              <div class="range-labels" aria-hidden="true">
+                <span data-range-value="0" data-i18n="rangeShort1">1 天</span>
+                <span data-range-value="1" data-i18n="rangeShort7">7 天</span>
+                <span data-range-value="2" data-i18n="rangeShort30">30 天</span>
+                <span data-range-value="3" data-i18n="rangeAll">全部</span>
+              </div>
+            </div>
+            <button id="refresh" class="primary-button" type="button"><span></span><b data-i18n="sync">同步数据</b></button>
+            <details id="headerExport" class="export-menu"><summary aria-label="导出" data-i18n-aria="exportShort"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg><span data-i18n="exportShort">导出</span></summary><div class="export-options"><a data-export="csv" href="/api/export?range=30&amp;format=csv">CSV <small data-i18n="exportSpreadsheet">表格</small></a><a data-export="md" href="/api/export?range=30&amp;format=md">Markdown <small data-i18n="exportDocument">文档</small></a><a data-export="json" href="/api/export?range=30&amp;format=json">JSON <small data-i18n="exportData">数据</small></a></div></details>
           </div>
         </div>
       </header>
@@ -36,29 +47,45 @@
         <div id="notice" class="notice hidden" role="status"></div>
 
         <section id="overview" class="section-anchor" aria-labelledby="overview-title">
-          <div class="overview-heading">
-            <h1 id="overview-title" data-i18n="pageTitle">Codex 用量</h1>
-            <p id="headerStatus" class="subtitle">正在读取本地记录…</p>
-          </div>
           <div class="feature">
-          <article class="usage-hero">
-            <div class="section-heading"><div><h2>Token 用量</h2></div><span id="rangeLabel" class="status-pill">最近 30 天</span></div>
-            <div class="hero-number"><strong id="totalTokens">—</strong></div>
-            <div class="cost-line"><span>≈</span><strong id="estimatedCost">—</strong><span>API 等值费用</span></div>
-            <p id="costCoverage" class="cost-coverage">正在计算模型用量</p>
-            <div class="hero-breakdown"><span id="totalFoot">—</span><a href="#pricing-note">计价说明 ↗</a></div>
-          </article>
-          <article class="trend-panel">
-            <div class="section-heading">
-              <div><h2>用量趋势</h2><p id="trendWindow"></p></div>
-              <fieldset id="trendMode" class="segmented" aria-label="趋势指标" data-i18n-aria="trendMetric" disabled>
-                <label><input type="radio" name="trendMetric" value="tokens" checked /><span>Token</span></label>
-                <label><input type="radio" name="trendMetric" value="cost" /><span data-i18n="trendCost">费用</span></label>
-              </fieldset>
+            <div class="overview-heading">
+              <h1 id="overview-title" data-i18n="pageTitle">Codex 用量</h1>
+              <p id="headerStatus" class="subtitle">正在读取本地记录…</p>
             </div>
-            <div id="trendChart" class="trend-chart" aria-label="Token 用量曲线图"></div>
-            <p id="trendHint" class="chart-caption"></p>
-          </article>
+            <article class="usage-hero" aria-labelledby="receipt-title">
+              <div class="section-heading">
+                <h2 id="receipt-title" data-i18n="usageReceipt">用量小票</h2>
+                <span id="rangeLabel">最近 30 天</span>
+              </div>
+              <dl class="receipt-items">
+                <div><dt data-i18n="uncachedInput">非缓存输入</dt><dd id="receiptInput">—</dd></div>
+                <div><dt data-i18n="cachedInput">缓存输入</dt><dd id="receiptCached">—</dd></div>
+                <div><dt data-i18n="output">输出</dt><dd id="receiptOutput">—</dd></div>
+              </dl>
+              <div class="receipt-totals">
+                <div class="hero-number"><span data-i18n="tokenUsage">Token 用量</span><strong id="totalTokens">—</strong></div>
+                <div class="cost-line"><span data-i18n="apiValue">API 等值费用</span><strong id="estimatedCost">—</strong></div>
+              </div>
+              <div class="hero-breakdown">
+                <span id="costCoverage">正在计算模型用量</span>
+                <a href="#pricing-note" data-i18n="costNote">计价说明</a>
+              </div>
+              <div class="receipt-stamp">
+                <svg id="barcode" aria-hidden="true" preserveAspectRatio="none"></svg>
+                <time id="receiptTime"></time>
+              </div>
+            </article>
+            <article class="trend-panel">
+              <div class="section-heading">
+                <div><h2>用量趋势</h2><p id="trendWindow"></p></div>
+                <fieldset id="trendMode" class="segmented" aria-label="趋势指标" data-i18n-aria="trendMetric" disabled>
+                  <label><input type="radio" name="trendMetric" value="tokens" checked /><span>Token</span></label>
+                  <label><input type="radio" name="trendMetric" value="cost" /><span data-i18n="trendCost">费用</span></label>
+                </fieldset>
+              </div>
+              <div id="trendChart" class="trend-chart" aria-label="Token 用量曲线图"></div>
+              <p id="trendHint" class="chart-caption"></p>
+            </article>
           </div>
 
           <div class="metrics-grid" aria-label="用量摘要">
