@@ -12,6 +12,9 @@ const RULES = [
   // OpenAI standard, short-context reference prices per 1M tokens.
   // A Codex/ChatGPT plan is not billed as an API invoice, so these values are
   // intentionally displayed as an API-equivalent estimate only.
+  // GPT-6.3 Astra standard API rates verified 2026-12-12:
+  // https://openai.com/index/introducing-gpt-6-3-astra/#pricing-and-availability
+  { provider: "openai", models: ["gpt-6.3-astra"], rates: [8, .4, 40] },
   // GPT-6.2 rates verified 2026-11-26 against the official model pages.
   { provider: "openai", models: ["gpt-6.2-astra"], rates: [8, .4, 40] },
   { provider: "openai", models: ["gpt-6.2-sol"], rates: [2, .1, 10] },

@@ -2,7 +2,7 @@
 
 一个轻量、只读、本地运行的 Codex Token 用量仪表盘。
 
-**Codex Meter v0.6.3** 支持 GPT-6.2 Sol 和 GPT-6.2 Astra，并修正新版 Codex 与 ChatGPT Work 本地日志中的回合用量归属。
+Codex Meter 支持 GPT-6.3 Astra、GPT-6.2 Sol 和 GPT-6.2 Astra，并按 Codex 与 ChatGPT Work 本地日志中的回合归属统计用量。
 
 它读取 Codex 保存在 `~/.codex/sessions` 与 `~/.codex/archived_sessions` 中的 JSONL 会话元数据，展示 Token 使用趋势、输入/缓存/输出构成、5 小时与周额度窗口、上下文占用、项目消耗占比、模型缓存效率、每日明细和时间分布。它不会使用对话正文，不需要 API Key，不修改 Codex 配置，也不会发送遥测。
 
@@ -15,7 +15,7 @@
 - 最新的 Codex 主/次额度窗口和重置倒计时
 - 日均、周期环比、活跃天数、连续活跃、高峰日期和 30 日趋势预测
 - 星期 × 小时活跃热力图，快速发现高消耗时段
-- 项目消耗占比、模型缓存效率与每日用量明细，支持 GPT-6.2 Sol、GPT-6.2 Astra 及已有 GPT / Codex 模型
+- 项目消耗占比、模型缓存效率与每日用量明细，支持 GPT-6.3 Astra 及已有 GPT / Codex 模型
 - CSV、Markdown 与 JSON 本地导出
 - 文件级本地元数据缓存，自动刷新及重新启动时只重读发生变化的日志
 - 损坏或正在写入的 JSONL 行会被安全忽略
@@ -26,10 +26,11 @@
 
 GPT-6.1 Terra 的标准短上下文价格于 2026-10-27 单独核对：[输入 $1、缓存输入 $0.05、输出 $5 / 百万 Token](https://developers.openai.com/api/docs/models/gpt-6.1-terra)。这仍是 API 等值参考，并非订阅实付费用。
 
-GPT-6.2 的标准短上下文参考单价于 2026-11-26 核对，单位为美元 / 百万 Token。
+以下为标准短上下文参考单价，单位为美元 / 百万 Token。GPT-6.3 Astra 于 2026-12-12 核对，GPT-6.2 系列于 2026-11-26 核对。
 
 | 模型 | 非缓存输入 | 缓存输入 | 输出 |
 | --- | ---: | ---: | ---: |
+| [GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/#pricing-and-availability) | $8.00 | $0.40 | $40.00 |
 | [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | $2.00 | $0.10 | $10.00 |
 | [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | $8.00 | $0.40 | $40.00 |
 

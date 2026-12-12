@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add standard short-context API-equivalent pricing for GPT-6.3 Astra.
+
 ## 0.6.3 — 2026-11-26
 
 - Add standard short-context API-equivalent rates for GPT-6.2 Sol and GPT-6.2 Astra.

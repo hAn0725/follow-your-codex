@@ -44,6 +44,7 @@ test("pricing recognizes all current GPT-6 Codex model ids", () => {
     { model: "gpt-6-astra", usage },
     { model: "gpt-6.2-sol", usage },
     { model: "openai/gpt-6.2-astra-2026-11-17", usage },
+    { model: "gpt-6.3-astra", usage },
   ]);
   const models = Object.fromEntries(cost.models.map((model) => [model.model, model.amount]));
   assert.deepEqual(models, {
@@ -54,6 +55,7 @@ test("pricing recognizes all current GPT-6 Codex model ids", () => {
     "gpt-6-astra": 55.5,
     "gpt-6.2-sol": 11.05,
     "openai/gpt-6.2-astra-2026-11-17": 44.2,
+    "gpt-6.3-astra": 44.2,
   });
   assert.equal(cost.unpricedTokens, 0);
 });
