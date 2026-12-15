@@ -8,7 +8,7 @@ web
 
 ## Product Purpose
 
-Codex Meter helps a local Codex user review token volume, estimated API-equivalent cost, capacity, and usage patterns from local session metadata.
+TokenSlip helps a local Codex user review token volume, estimated API-equivalent cost, capacity, and usage patterns from local session metadata.
 
 ## Operating Context
 
@@ -20,4 +20,4 @@ The dashboard provides Token and API-equivalent cost trends, quota windows with 
 
 ## Brand Commitments
 
-Keep the Codex Meter name and bar mark. Follow the Thermal Receipt design in docs/DESIGN.md across both languages and themes.
+Keep the TokenSlip name and bar mark. Follow the Thermal Receipt design in docs/DESIGN.md across both languages and themes.

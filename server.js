@@ -8,6 +8,7 @@ const { Worker } = require("node:worker_threads");
 const { spawn } = require("node:child_process");
 const { buildView } = require("./src/codex-scanner");
 
+const { antigravityQuota, openDesignQuota, pluginQuota } = require("./src/client-quotas");
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, "public");
 const HOST = "127.0.0.1";
@@ -38,13 +39,14 @@ function buildCsv(view) {
   for (const item of view.projects) {
     rows.push([item.name, item.usage.total, item.usage.input, item.usage.cached, item.usage.output]);
   }
-  if (view.cost) rows.push([], ["API 等值估算 USD", view.cost.pricedTokens || !view.cost.unpricedTokens ? view.cost.usd : "未计价"], ["未计价 Token", view.cost.unpricedTokens], ["计价依据", "标准短上下文参考单价；非订阅实付账单"]);
+  if (view.cost) rows.push([], ["API 等值估算 USD", view.cost.pricedTokens || !view.cost.unpricedTokens ? view.cost.usd : "未计价"], ["未计价 Token", view.cost.unpricedTokens], ["计价依据", "API 参考单价；非订阅实付账单"]);
+  if (view.source && view.source !== "codex") rows.push([], [view.app.name, "Token"], ...view.models.map(m=>[m.name,m.usage.total]));
   return `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
 }
 
 function buildMarkdown(view) {
   const lines = [
-    "# Codex Meter 用量报告",
+    "# " + (view.app?.name || "TokenSlip") + " 用量报告",
     "",
     `- 统计范围：${view.range === "1" ? "最近 24 小时" : view.range === "all" ? "全部" : `${view.range} 天`}`,
     `- 总 Token：${Math.round(view.totals.total).toLocaleString("zh-CN")}`,
@@ -62,8 +64,9 @@ function buildMarkdown(view) {
   }
   lines.push("", "## 项目排行", "", "| 项目 | 总 Token |", "| --- | ---: |");
   for (const item of view.projects) lines.push(`| ${item.name.replaceAll("|", "\\|")} | ${item.usage.total} |`);
-  lines.push("", "> 数据来自本机 Codex 会话元数据；不包含提示词、回复正文或工具输出。", "");
-  if (view.cost) lines.push(`API 等值估算：${view.cost.pricedTokens || !view.cost.unpricedTokens ? "$" + view.cost.usd.toFixed(2) : "未计价"} USD；未计价 Token：${view.cost.unpricedTokens}。标准短上下文参考价，非订阅实付账单。`);
+  lines.push("", "> 数据来自本机会话元数据；不包含提示词、回复正文或工具输出。", "");
+  if (view.cost) lines.push(`API 等值估算：${view.cost.pricedTokens || !view.cost.unpricedTokens ? "$" + view.cost.usd.toFixed(2) + " USD" : "未计价"}；未计价 Token：${view.cost.unpricedTokens}。API 参考价，非订阅实付账单。`);
+  if (view.source && view.source !== "codex") lines.push(...view.models.map(m=>m.name + " · " + m.usage.total + " Token"));
   return lines.join("\n");
 }
 
@@ -136,10 +139,8 @@ function openBrowser(url) {
 }
 
 function startServer(options = parseArgs(process.argv.slice(2))) {
-  let scannerWorker = null;
-  let pendingScan = null;
+  const scanners = new Map();
   let latestSnapshot = null;
-  let scanPromise = null;
   const pages = new Set();
   let exitTimer = null;
   const graceMs = options.closeGraceMs ?? 8000;
@@ -152,39 +153,67 @@ function startServer(options = parseArgs(process.argv.slice(2))) {
     }, delay);
   }
 
-  async function getSnapshot() {
-    if (scanPromise) return scanPromise;
-    if (!scannerWorker) {
-      const worker = new Worker(path.join(ROOT, "src", "scanner-worker.js"), {
-        workerData: { codexHome:options.codexHome, persistentCacheDir:options.persistentCacheDir ?? path.join(os.tmpdir(), "codex-meter-cache") },
+  function getSnapshot(url) {
+    const source = url.searchParams.get("source") || "codex";
+    if (!["codex","antigravity","harness"].includes(source)) throw Error("Invalid source");
+    if (!scanners.has(source)) scanners.set(source, createWorkerScan(source));
+    return scanners.get(source).getSnapshot();
+  }
+  function createWorkerScan(source) {
+    let scannerWorker = null, pendingScan = null, scanPromise = null;
+    async function scan() {
+      if (scanPromise) return scanPromise;
+      if (!scannerWorker) {
+        const worker = new Worker(path.join(ROOT, "src", "scanner-worker.js"), {
+          workerData: { codexHome:options.codexHome, persistentCacheDir:options.persistentCacheDir ?? path.join(os.tmpdir(), "codex-meter-cache") },
+        });
+        scannerWorker = worker;
+        worker.on("message", (message) => {
+          if (!pendingScan || pendingScan.worker !== worker) return;
+          const pending = pendingScan;
+          pendingScan = null;
+          if (message.error) pending.reject(new Error(message.error));
+          else pending.resolve(message.snapshot);
+        });
+        worker.on("error", (error) => {
+          if (scannerWorker === worker) scannerWorker = null;
+          if (pendingScan?.worker === worker) { pendingScan.reject(error); pendingScan = null; }
+        });
+        worker.on("exit", (code) => {
+          if (scannerWorker === worker) scannerWorker = null;
+          if (pendingScan?.worker === worker) { pendingScan.reject(new Error(`Scanner stopped (${code})`)); pendingScan = null; }
+        });
+      }
+      scanPromise = new Promise((resolve, reject) => {
+        pendingScan = { resolve, reject, worker:scannerWorker };
+        scannerWorker.postMessage(source === "codex" ? "scan" : source);
+      }).then((snapshot) => {
+        latestSnapshot = snapshot;
+        return snapshot;
+      }).finally(() => {
+        scanPromise = null;
       });
-      scannerWorker = worker;
-      worker.on("message", (message) => {
-        if (!pendingScan || pendingScan.worker !== worker) return;
-        const pending = pendingScan;
-        pendingScan = null;
-        if (message.error) pending.reject(new Error(message.error));
-        else pending.resolve(message.snapshot);
-      });
-      worker.on("error", (error) => {
-        if (scannerWorker === worker) scannerWorker = null;
-        if (pendingScan?.worker === worker) { pendingScan.reject(error); pendingScan = null; }
-      });
-      worker.on("exit", (code) => {
-        if (scannerWorker === worker) scannerWorker = null;
-        if (pendingScan?.worker === worker) { pendingScan.reject(new Error(`Scanner stopped (${code})`)); pendingScan = null; }
-      });
+      return scanPromise;
     }
-    scanPromise = new Promise((resolve, reject) => {
-      pendingScan = { resolve, reject, worker:scannerWorker };
-      scannerWorker.postMessage("scan");
-    }).then((snapshot) => {
-      latestSnapshot = snapshot;
-      return snapshot;
-    }).finally(() => {
-      scanPromise = null;
-    });
-    return scanPromise;
+    return { getSnapshot: scan, close: () => scannerWorker?.terminate() };
+  }
+
+  async function report(url, range) {
+    if (url.searchParams.get("source") === "total") {
+      const sources = ["codex","antigravity","harness"];
+      const snapshots = await Promise.all(sources.map(source => {
+        const query = new URL(url);
+        query.searchParams.set("source", source);
+        return getSnapshot(query);
+      }));
+      return buildView(require("./src/codex-scanner").combineSnapshots(snapshots), range);
+    }
+    const snapshot = await getSnapshot(url);
+    const view = buildView(snapshot, range);
+    if (view.source === "harness") {
+      view.openDesign = await pluginQuota() ?? openDesignQuota(snapshot.events, url.searchParams.get("plan"), Number(url.searchParams.get("anchor")));
+    }
+    return view;
   }
 
   const server = http.createServer(async (request, response) => {
@@ -208,10 +237,18 @@ function startServer(options = parseArgs(process.argv.slice(2))) {
       });
       return;
     }
+    if (request.method === "GET" && url.pathname === "/api/antigravity-quota") {
+      const site = request.headers["sec-fetch-site"];
+      if (site && !["same-origin", "none"].includes(site)) {
+        sendJson(response, 403, { error: "Forbidden" });
+        return;
+      }
+      sendJson(response, 200, await antigravityQuota());
+      return;
+    }
     if (request.method === "GET" && url.pathname === "/api/usage") {
       try {
-        const snapshot = await getSnapshot();
-        sendJson(response, 200, buildView(snapshot, url.searchParams.get("range") || "30"));
+        sendJson(response, 200, await report(url, url.searchParams.get("range") || "30"));
       } catch (error) {
         sendJson(response, 500, { error: error.message, hasSnapshot: Boolean(latestSnapshot) });
       }
@@ -221,14 +258,14 @@ function startServer(options = parseArgs(process.argv.slice(2))) {
       try {
         const range = url.searchParams.get("range") || "30";
         const format = url.searchParams.get("format") || "csv";
-        const view = buildView(await getSnapshot(), range);
+        const view = await report(url, range);
         const stamp = new Date().toISOString().slice(0, 10);
         if (format === "json") {
-          sendDownload(response, MIME_TYPES[".json"], `codex-meter-${stamp}.json`, JSON.stringify(view, null, 2));
+          sendDownload(response, MIME_TYPES[".json"], `tokenslip-${view.source}-${stamp}.json`, JSON.stringify(view, null, 2));
         } else if (format === "md") {
-          sendDownload(response, "text/markdown; charset=utf-8", `codex-meter-${stamp}.md`, buildMarkdown(view));
+          sendDownload(response, "text/markdown; charset=utf-8", `tokenslip-${view.source}-${stamp}.md`, buildMarkdown(view));
         } else {
-          sendDownload(response, "text/csv; charset=utf-8", `codex-meter-${stamp}.csv`, buildCsv(view));
+          sendDownload(response, "text/csv; charset=utf-8", `tokenslip-${view.source}-${stamp}.csv`, buildCsv(view));
         }
       } catch (error) {
         sendJson(response, 500, { error: error.message });
@@ -254,13 +291,13 @@ function startServer(options = parseArgs(process.argv.slice(2))) {
 
   server.listen(options.port, HOST, () => {
     const url = `http://${HOST}:${server.address().port}`;
-    console.log(`Codex Meter is running at ${url}`);
+    console.log(`TokenSlip is running at ${url}`);
     console.log("Reading local Codex session metadata.");
     console.log("Press Ctrl+C to stop.");
     if (!options.noOpen) openBrowser(url);
     if (options.desktop) scheduleExit(options.startupGraceMs ?? 120000);
   });
-  server.on("close", () => { clearTimeout(exitTimer); if (scannerWorker) scannerWorker.terminate(); });
+  server.on("close", () => { clearTimeout(exitTimer); for (const scanner of scanners.values()) scanner.close(); });
 
   return server;
 }

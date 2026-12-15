@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 — TokenSlip
+
+- 新增 Antigravity、DeepSeek Harness Flash 和跨客户端汇总，支持独立计价、额度及导出。
+- 顶部导航加入单色客户端标志，保留已有偏好设置与启动入口。
+
 ## Unreleased
 
 - Add standard short-context API-equivalent pricing for GPT-6.3 Astra.

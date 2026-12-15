@@ -71,23 +71,61 @@ function applyCost(bucket, usage, rates) {
   bucket.pricedTokens += Number(usage.total) || 0;
 }
 
-function estimateCost(events) {
-  const providers = Object.fromEntries(Object.keys(PROVIDERS).map((provider) => [provider, emptyBucket(provider)]));
+// Current Flash API equivalents, including historical aliases. Peak hours are UTC.
+function flashRates(timestamp) {
+  const date = new Date(timestamp);
+  const hour = date.getUTCHours();
+  const peak = date.getUTCDay() % 6 !== 0 && ((hour >= 1 && hour < 4) || (hour >= 6 && hour < 10));
+  return peak ? [.3, .006, 1.2] : [.15, .003, .6];
+}
+
+// USD / million tokens: noncached input, cache read, output. Global standard rates.
+const agRates = new Map(Object.entries({
+  "gemini-4-neon":[3,.15,15], "gemini-4-hydrogen":[1.5,.075,7.5],
+  "gemini-4-carbon":[4,.2,20], "gemini-4-argon":[4,.2,20],
+  "gemini-3.8-flash":[.75,.075,3.75], "gemini-3.8-flash-n":[.75,.075,3.75],
+  "claude-sonnet-4-6":[3,.30,15], "claude-opus-4-6":[5,.50,25],
+  "claude-sonnet-5-5":[2,.10,10], "claude-opus-5-5":[4,.20,20],
+}));
+function antigravityPrice(model, meta) {
+  const key = model.toLowerCase().replace(/-thinking$/, "").replace(/(claude-\w+-\d+)\.(\d+)$/, "$1-$2");
+  const rates = agRates.get(key);
+  if (!rates) return null;
+  const proxy = key === "gemini-3.8-flash-n";
+  return { ...meta, rates, billing:proxy ? "proxy" : "metered", referenceModel:proxy ? "gemini-3.8-flash" : null };
+}
+
+function estimateCost(events, source = events[0]?.combined ? "total" : events[0]?.source || "codex") {
+  if (source === "total") {
+    const parts = ["codex","antigravity","harness"].map(client =>
+      estimateCost(events.filter(e=>e.source === client),client));
+    const result = { currency:"USD", basis:"all-clients", providers:{},
+      models:parts.flatMap(p=>p.models), unknownModels:parts.flatMap(p=>p.unknownModels),
+      clients:parts.map(p=>Object.values(p.providers)[0]) };
+    for (const field of ["usd","inputUsd","cachedUsd","outputUsd","pricedTokens","unpricedTokens"])
+      result[field] = parts.reduce((sum,p)=>sum+p[field],0);
+    return result;
+  }
+  const external = source !== "codex";
+  const flash = source === "harness";
+  const meta = { label: flash ? "DeepSeek Flash" : "Antigravity", currency:"USD", provider:source };
+  const bucket = () => ({ ...meta, amount:0, input:0, cached:0, output:0, pricedTokens:0, models:[] });
+  const providers = external ? { [source]:bucket() } : Object.fromEntries(Object.keys(PROVIDERS).map((provider) => [provider, emptyBucket(provider)]));
   const modelBuckets = new Map();
   const unknown = new Set();
   let pricedTokens = 0;
   let unpricedTokens = 0;
 
-  for (const { model, usage } of events) {
-    if (isExcludedModel(model)) continue;
-    const price = resolvePrice(model);
+  for (const { model, usage, timestamp } of events) {
+    if (!external && isExcludedModel(model)) continue;
+    const price = flash ? { ...meta, rates:flashRates(timestamp) } : external ? antigravityPrice(model, meta) : resolvePrice(model);
     if (!price) {
       unpricedTokens += Number(usage.total) || 0;
       unknown.add(model);
       continue;
     }
     if (!modelBuckets.has(model)) modelBuckets.set(model, {
-      ...emptyBucket(price.provider), model, billing: price.billing || "metered", referenceModel: price.referenceModel || null,
+      ...(external ? bucket() : emptyBucket(price.provider)), model, billing: price.billing || "metered", referenceModel: price.referenceModel || null,
     });
     if (price.rates) {
       applyCost(providers[price.provider], usage, price.rates);
@@ -101,20 +139,20 @@ function estimateCost(events) {
   for (const bucket of Object.values(providers)) {
     bucket.models = [...new Set([...modelBuckets.values()].filter((row) => row.provider === bucket.provider).map((row) => row.model))];
   }
-  const openai = providers.openai;
+  const subtotal = providers.openai || providers[source];
   return {
-    // Keep legacy fields GPT-only: the main USD estimate never mixes currencies.
-    usd: openai.amount,
-    inputUsd: openai.input,
-    cachedUsd: openai.cached,
-    outputUsd: openai.output,
+    // One client per view.
+    usd: subtotal.amount,
+    inputUsd: subtotal.input,
+    cachedUsd: subtotal.cached,
+    outputUsd: subtotal.output,
     pricedTokens,
     unpricedTokens,
     unknownModels: [...unknown],
     currency: "USD",
-    basis: "openai-standard-short-context",
-    verifiedAt: "2026-10-03",
-    source: PROVIDERS.openai.source,
+    basis: external ? (flash ? "flash-reference-utc" : "antigravity-api-equivalent") : "openai-standard-short-context",
+    verifiedAt: external ? "2026-12-15" : "2026-10-03",
+    source: external ? (flash ? "https://api-docs.deepseek.com/quick_start/pricing/" : "https://cloud.google.com/model-garden/pricing") : PROVIDERS.openai.source,
     providers,
     models: [...modelBuckets.values()].sort((a, b) => b.pricedTokens - a.pricedTokens),
   };

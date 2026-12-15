@@ -60,7 +60,7 @@ test("background scanner serves concurrent usage and static requests", async (t)
     assert.equal(b.totals.total, 1100);
     assert.equal(a.timeline.buckets.length, 24);
     assert.equal(a.models[0].pricingStatus, "metered");
-    assert.match(page, /Codex Meter/);
+    assert.match(page, /TokenSlip/);
   } finally {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));

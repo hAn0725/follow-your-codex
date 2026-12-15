@@ -1,13 +1,13 @@
 {
-  "name": "codex-meter",
-  "version": "0.6.3",
+  "name": "tokenslip",
+  "version": "0.7.0",
   "private": true,
-  "description": "A lightweight, local-only Codex token usage dashboard.",
+  "description": "A lightweight, local token dashboard for Codex, Antigravity and DeepSeek Harness.",
   "license": "MIT",
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/codex-scanner.test.js test/export.test.js test/desktop-lifecycle.test.js"
+    "test": "node --test test/codex-scanner.test.js test/export.test.js test/desktop-lifecycle.test.js test/local-sources.test.js"
   },
   "engines": {
     "node": ">=24"

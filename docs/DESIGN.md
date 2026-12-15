@@ -1,5 +1,5 @@
 ---
-name: Codex Meter
+name: TokenSlip
 description: A local usage report set like a thermal receipt.
 colors:
   paper: "#F1F2EE"

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
-    <title>Codex Meter</title>
+    <title>TokenSlip</title>
     <meta name="description" content="A clear view of your local Codex token usage, estimated cost, and capacity." />
     <link rel="icon" type="image/svg+xml" href="/mark.svg" />
     <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -16,12 +16,13 @@
     <div class="app-shell">
       <header class="topbar">
         <div class="topbar-inner">
-          <a class="brand" href="#overview"><img src="/mark.svg" alt="" width="29" height="29" /><strong>Codex Meter</strong></a>
-          <nav class="primary-nav" aria-label="主导航" data-i18n-aria="mainNav">
-            <button type="button" class="active" aria-current="location" data-target="overview" data-i18n="navOverview">概览</button>
-            <button type="button" data-target="trends" data-i18n="navTrends">趋势分析</button>
-            <button type="button" data-target="data-source" data-i18n="navData">数据与导出</button>
-          </nav>
+          <a class="brand" href="#overview"><img src="/mark.svg" alt="" width="29" height="29" /><strong>TokenSlip</strong></a>
+          <div class="clients" role="group" aria-label="客户端 / Client">
+            <button type="button" data-client="total" aria-pressed="false"><span data-i18n="allClients">汇总</span></button>
+            <button type="button" data-client="codex" aria-pressed="true">Codex</button>
+            <button type="button" data-client="antigravity" aria-pressed="false">Antigravity</button>
+            <button type="button" data-client="harness" aria-pressed="false">DeepSeek Harness</button>
+          </div>
           <div class="view-preferences" role="group" aria-label="界面偏好" data-i18n-aria="viewPreferences">
             <button id="themeToggle" class="quiet-button" type="button" aria-pressed="false"><span aria-hidden="true"></span><b>浅色</b></button>
             <button id="localeToggle" class="quiet-button" type="button" aria-pressed="false">EN</button>
@@ -95,7 +96,21 @@
             <article class="metric-card"><span>活跃天数</span><strong id="activeDays">—</strong><small id="streak">连续活跃 — 天</small></article>
           </div>
 
+          <article id="clientQuota" class="panel" hidden>
+            <div class="section-heading"><h2 id="capacityName"></h2><small id="capacityStatus"></small></div>
+            <div id="capacityBody"></div>
+            <div id="capacityNote" class="context-strip"></div>
+            <form id="planOptions" hidden>
+              <label><span id="planName"></span><select id="odPlan"><option value="go">Go</option><option value="plus">Go Plus</option><option value="pro">Go Pro</option><option value="max">Go Max</option></select></label>
+              <label><span id="resetName"></span><input id="weekReset" type="datetime-local"></label>
+              <button id="planSave" type="submit" class="primary-button"></button>
+            </form>
+          </article>
           <div class="dashboard-grid">
+            <article id="modelLedger" class="panel" hidden>
+              <div class="section-heading"><h2>模型用量</h2><span id="modelCount" class="status-pill"></span></div>
+              <div id="modelRows"></div>
+            </article>
             <article class="panel quota-hero">
               <div class="section-heading"><div><h2>Codex 额度状态</h2></div><span id="limitAge" class="status-pill">等待数据</span></div>
               <div id="limits" class="quota-grid"></div><div id="context" class="context-strip"></div>
@@ -142,9 +157,9 @@
         <section id="data-source" class="section-anchor content-section" aria-labelledby="data-title">
           <div class="section-title-row"><div><h2 id="data-title">数据与导出</h2></div><p>可验证、可带走、不上传</p></div>
           <div class="data-grid"><article class="panel source-card"><span class="source-icon">◎</span><div><h3>本机 Codex 会话元数据</h3><p id="sourcePath">—</p><small id="footerStatus">等待扫描</small></div></article><article class="panel export-card"><div><h3>导出当前范围</h3><p>CSV 适合表格分析，Markdown 适合归档，JSON 保留完整结构。</p></div><div class="export-actions"><a id="exportCsv" href="#">CSV</a><a id="exportMd" href="#">Markdown</a><a id="exportJson" href="#">JSON</a></div></article></div>
-          <article id="pricing-note" class="panel pricing-note section-anchor"><h3>金额如何估算？</h3><p>输入、缓存与输出分别计价。</p><p>有模型名但缺少单价的记录仅计入用量。自动审查采用 GPT-5.3-Codex 代理估算。</p><p id="costParts">—</p><p class="pricing-links"><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer" data-i18n="openaiPricing">OpenAI 定价</a></p></article>
+          <article id="pricing-note" class="panel pricing-note section-anchor"><h3>金额如何估算？</h3><p>输入、缓存与输出分别计价。</p><p>有模型名但缺少单价的记录仅计入用量。自动审查采用 GPT-5.3-Codex 代理估算。</p><p id="costParts">—</p><p class="pricing-links"><a id="claudePrices" hidden href="https://platform.claude.com/docs/en/about-claude/pricing" rel="noreferrer" target="_blank">Claude</a><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer" data-i18n="openaiPricing">OpenAI 定价</a></p></article>
         </section>
-        <footer class="page-footer"><span>Codex Meter <span id="appVersion">v0.6.3</span></span><span data-i18n="privacyCompact">仅本地处理</span></footer>
+        <footer class="page-footer"><span>TokenSlip <span id="appVersion">v0.7.0</span></span><span data-i18n="privacyCompact">仅本地处理</span></footer>
       </main>
     </div>
     <div id="tooltip" class="tooltip hidden" role="tooltip"></div>

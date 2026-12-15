@@ -56,6 +56,8 @@ Object.assign(translations.en, {
   dailyModel:"Model", dailyTotalTokens:"Total tokens", paceAhead:"{n} pp above even pace", paceBehind:"{n} pp below even pace",
   paceEven:"Near even pace", windowElapsed:"{n}% of window elapsed at sample",
 });
+translations.zh.allClients = "汇总";
+translations.en.allClients = "Total";
 const t = (key, values = {}) => String(translations[state.locale]?.[key] ?? translations.zh[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? "");
 const weekdays = () => translations[state.locale].weekday;
 
@@ -274,13 +276,163 @@ function renderStamp(scannedAt) {
   return clock;
 }
 
+const clients = { total:"All clients", codex:"Codex", antigravity:"Antigravity", harness:"DeepSeek Harness" };
+state.source = "codex";
+function selectClient(source) {
+  state.source = source;
+  $$(".clients button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.client === source)));
+}
+const planSelect = $("#odPlan"), weekReset = $("#weekReset");
+try {
+  planSelect.value = localStorage.getItem("codex-meter:odPlan") || "go";
+  weekReset.value = localStorage.getItem("codex-meter:weekReset") || "";
+} catch { /* Optional browser preferences */ }
+$("#planOptions").addEventListener("submit", event => {
+  event.preventDefault();
+  savePreference("odPlan",planSelect.value);
+  savePreference("weekReset",weekReset.value);
+  refresh({ animate:true, notify:true });
+});
+
+function quotaRow(row, rolling = false) {
+  const en = state.locale === "en";
+  const title = row.hours === 5 ? t("hourWindow",{n:5}) : t("dayWindow",{n:7});
+  const remain = row.remaining;
+  const value = remain === null ? (en ? "No cap" : "不限额") : remain.toFixed(1) + "%";
+  const amount = row.total == null ? (100-remain).toFixed(1)+"% "+t("used")
+    : formatNumber(row.total)+" Token · "+formatMoney(row.amount);
+  const reset = !row.resetsAt ? (rolling ? "" : t("resetUnknown")) :
+    row.resetsAt <= Date.now() ? t("waiting") :
+    (rolling ? (en ? "Next release " : "下次释放 ") : (en ? "Resets " : "重置 ")) +
+    new Date(row.resetsAt).toLocaleString(en?"en-GB":"zh-CN",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  return '<div class="quota-card"><div class="quota-head"><span>'+title+'</span><strong data-remaining="'+
+    (remain === null ? "" : t("remaining"))+'">'+value+'</strong></div><div class="quota-meta"><span>'+amount+'</span><span>'+reset+
+    '</span></div>'+(remain === null ? "" : '<div class="progress battery" role="progressbar" aria-label="'+title+'" aria-valuenow="'+remain.toFixed(1)+'"><span style="margin-left:'+(100-remain)+'%;width:'+remain+'%"></span></div>')+'</div>';
+}
+let agStatus, quotaPending;
+function renderCapacity(data) {
+  const en = state.locale === "en", ag = data.source === "antigravity";
+  $("#clientQuota").hidden = data.source === "codex";
+  if (data.source === "codex") return;
+  $("#planOptions").hidden = ag;
+  $("#capacityName").textContent = (ag ? "Antigravity" : "OpenDesign") + (en ? " quota" : " 额度");
+  const body = $("#capacityBody"), note = $("#capacityNote"), status = $("#capacityStatus");
+  if (ag) {
+    status.textContent = agStatus?.timestamp ? relativeTime(agStatus.timestamp) : "";
+    note.textContent = en ? "Official CLI · shared limits per group · local reset times" : "官方 CLI · 同组模型共享额度 · 本地重置时间";
+    const errors = {
+      missing: en ? "agy CLI not found" : "未找到 agy 命令",
+      login: en ? "Sign in to agy" : "请登录 agy",
+      format: en ? "Unexpected quota format" : "额度返回格式异常",
+      timeout: en ? "Quota request timed out" : "额度查询超时",
+      failed: en ? "Quota request failed" : "额度查询失败"
+    };
+    const message = (errors[agStatus?.reason] || errors.failed) + (en ? " · Retrying automatically" : " · 将自动重试");
+    if (agStatus?.stale) note.textContent = (en ? "Last reading · " : "上次读数 · ") + message;
+    body.innerHTML = agStatus?.groups?.length ? agStatus.groups.map(group =>
+      '<section><h3>'+escapeHtml(group.name)+'</h3>'+group.windows.map(row=>quotaRow(row)).join("")+'</section>').join("")
+      : '<p>'+(agStatus ? message : t("loading"))+'</p>';
+    return;
+  }
+  const od = data.openDesign;
+  if (od.plugin) {
+    $("#planOptions").hidden = true;
+    const label = od.stale ? (en ? "Last reading" : "上次读数") : (en ? "Synced" : "已同步");
+    status.textContent = [od.plan.toUpperCase(), label, relativeTime(od.timestamp)].filter(Boolean).join(" · ");
+    body.innerHTML = od.windows.map(row=>quotaRow(row)).join("");
+    note.textContent = (en ? "dsh-od-quota · Shared workspace quota. Charts show local Flash usage only." :
+      "dsh-od-quota · 额度为工作区共享，图表仅统计本机 Flash。") +
+      (od.stale ? (en ? " Open DSH to update." : " 读数已过期，请打开 DSH 更新。") : "");
+    return;
+  }
+
+  status.textContent = od.plan.toUpperCase() + (en ? " · Local estimate" : " · 本机估算");
+  body.innerHTML = od.windows.map(row=>quotaRow(row,row.hours===5 || !od.anchored)).join("");
+  note.textContent = (en ? "Only OpenDesign Flash / Eco here. Other workspace usage excluded. " : "仅计本机 OpenDesign Flash / Eco，不含其他工作区成员或工具。") +
+    (od.anchored ? (en ? "Weekly reset aligned." : "已按设置的周重置时间校准。") : (en ? "Rolling 7 days until calibrated." : "未校准时按最近 7 天滚动估算。"));
+  $("#planName").textContent = en ? "Plan" : "套餐";
+  $("#resetName").textContent = en ? "Weekly reset · optional" : "控制台周重置时间（可选）";
+  $("#planSave").textContent = en ? "Apply" : "应用";
+}
+function loadAgQuota() {
+  if (quotaPending) return;
+  quotaPending = fetch("/api/antigravity-quota",{cache:"no-store"})
+    .then(response=>response.json()).catch(()=>({groups:[]}))
+    .then(result=>{
+      agStatus = !result.groups?.length && agStatus?.groups?.length && Date.now()-agStatus.timestamp < 600000 &&
+        agStatus.groups.every(g=>g.windows.every(w=>!w.resetsAt || w.resetsAt>Date.now()))
+        ? {...agStatus, stale:true, reason:result.reason} : result;
+      if (state.data?.source === "antigravity") renderCapacity(state.data);
+    }).finally(()=>{ quotaPending = null; });
+}
+
+function clientUrl(path, range = state.range) {
+  const params = new URLSearchParams({ range, source:state.source });
+  if (state.source === "harness") {
+    params.set("plan",planSelect.value);
+    if (weekReset.value) params.set("anchor",String(weekReset.valueAsNumber ? new Date(weekReset.value).getTime() : 0));
+  }
+  return "/api/" + path + "?" + params;
+}
+$$(".clients button").forEach(button => button.addEventListener("click", () => {
+  if (state.source === button.dataset.client) return;
+  window.scrollTo(0,0);
+  selectClient(button.dataset.client);
+  refresh({ animate:true });
+}));
+
+function renderClient(data) {
+  const ag = data.source === "antigravity", external = data.source !== "codex";
+  const label = (zh,en) => state.locale === "en" ? en : zh;
+  const total = data.source === "total";
+  const title = total ? label("总用量","All clients") : clients[data.source];
+  $(".section-title-row > p").textContent = ag ? label("活跃时间与客户端占比", "Activity and client share") : t("trendsSub");
+  document.body.dataset.client = data.source;
+  $("#overview-title").textContent = external ? title : t("pageTitle");
+  if (total) $("#clientQuota").hidden = true; else renderCapacity(data);
+  $(".quota-hero").hidden = external;
+  $("#modelLedger").hidden = !external;
+  $(".source-card h3").textContent = external ? title + label(" · 本机记录"," · Local records") : t("sourceTitle");
+  $(".project-pie-panel h3").textContent = ag ? label("客户端占比","Client share") : t("projectPie");
+  $(".project-pie-panel p").textContent = ag ? label("桌面端与 CLI 的 Token 用量","Desktop and CLI tokens") : t("projectPieSub");
+  const link = $(".pricing-links a");
+  link.href = data.cost.source || "https://developers.openai.com/api/docs/pricing";
+   $("#claudePrices").hidden = !ag;
+  link.textContent = ag ? "Gemini" : external ? label("DeepSeek 定价","DeepSeek pricing") : t("openaiPricing");
+   $("#pricing-note p:nth-of-type(2)").textContent = ag ? label("按 Gemini 与 Claude 标准 API 单价估算，非订阅账单。Flash-N 参考 Flash，未定价模型仅计用量。","Standard API estimate, not a subscription bill. Flash-N uses Flash rates. Unpriced usage excluded.") : external
+    ? label("Flash 各版本统一按当前 API 峰谷价折算。按记录时间计算，未扣除中国法定节假日，不代表历史实付。","All Flash versions use current peak/off-peak API rates at the recorded time. Chinese holiday exceptions and historical discounts are not applied.")
+    : t("pricingUnknown");
+  $(".pricing-links").hidden = total;
+  if (total) {
+    $(".section-title-row > p").textContent = label("活跃时间与客户端占比","Activity and client share");
+    $(".project-pie-panel h3").textContent = label("客户端占比","Client share");
+    $(".project-pie-panel p").textContent = label("按 Token 用量统计","By token usage");
+    $("#pricing-note p:nth-of-type(2)").textContent = label("按各客户端 API 参考价分别估算后合计，未定价用量不计入费用。","Sum of client API estimates. Unpriced usage excluded.");
+    $("#costCoverage").textContent = label("已估算 ","Priced ") + formatNumber(data.cost.pricedTokens) + " Token";
+  }
+  if (!external) return;
+  if (!total) $("#costCoverage").textContent = ag ? label("已估算 ","Priced ") + formatNumber(data.cost.pricedTokens) + " Token · " + t("events",{n:formatFull(data.eventCount)})
+    : label("仅 Flash 系列 · 峰谷价估算","Flash only · time-of-day pricing");
+  $("#modelLedger h2").textContent = total ? label("客户端用量","Client usage") : label("模型用量","Model usage");
+  $("#modelCount").textContent = t("events", { n:formatFull(data.eventCount) });
+  const rows = total ? ["codex","antigravity","harness"].map((key,i)=>{
+    const name = clients[key], cost = data.cost.clients[i];
+    const usage = data.projects.find(p=>p.name===name)?.usage || {total:0,input:0,output:0};
+    return { name, usage, estimatedCost:cost.pricedTokens ? cost.amount : null };
+  }) : data.models;
+  $("#modelRows").innerHTML = rows.map(({name,usage,estimatedCost}) => {
+    const share = usage.total / (data.totals.total || 1) * 100;
+    return '<div class="ledger-entry"><div class="mix-row"><span>' + escapeHtml(name) + '</span><b title="' + formatFull(usage.total) + '">' + formatNumber(usage.total) + '</b></div><div class="rank-bar"><span style="width:' + share + '%"></span></div><small>' + share.toFixed(1) + '% · ' + t("input") + ' ' + formatNumber(usage.input) + ' · ' + t("output") + ' ' + formatNumber(usage.output) + (estimatedCost == null ? '' : ' · ≈ ' + formatMoney(estimatedCost)) + '</small></div>';
+  }).join("") || '<div class="empty">' + t("noRecords") + '</div>';
+}
+
 function renderSummary(data) {
-  const gptCost = data.cost.providers?.openai || data.cost;
+  const clientCost = data.cost.providers?.openai || data.cost.providers?.harness || data.cost;
   const money = (cost) => cost.pricedTokens ? formatMoney(cost.amount ?? cost.usd, cost.currency || "USD") : t("unpriced");
-  $("#estimatedCost").textContent = data.totals.total ? (gptCost.pricedTokens ? "≈ " : "") + money(gptCost) : "—";
+  $("#estimatedCost").textContent = data.totals.total ? (clientCost.pricedTokens ? "≈ " : "") + money(clientCost) : "—";
   $("#rangeLabel").textContent = data.range === "1" ? t("last24Hours") : data.range === "all" ? t("allHistory") : t("recent", { n:data.range });
-  $("#costCoverage").textContent = gptCost.pricedTokens ? t("gptPriced", { n:formatNumber(gptCost.pricedTokens) }) : t("noGpt");
-  $("#costParts").textContent = `GPT / Codex: ${t("input")} $${(gptCost.input ?? data.cost.inputUsd).toFixed(2)} · ${t("cached")} $${(gptCost.cached ?? data.cost.cachedUsd).toFixed(2)} · ${t("output")} $${(gptCost.output ?? data.cost.outputUsd).toFixed(2)}` + (data.cost.unknownModels.length ? ` · ${t("unknownModel")}：${t("unknownModelInfo")}` : "");
+  $("#costCoverage").textContent = clientCost.pricedTokens ? t("gptPriced", { n:formatNumber(clientCost.pricedTokens) }) : t("noGpt");
+  $("#costParts").textContent = `${clients[data.source]}: ${t("input")} $${(clientCost.input ?? data.cost.inputUsd).toFixed(2)} · ${t("cached")} $${(clientCost.cached ?? data.cost.cachedUsd).toFixed(2)} · ${t("output")} $${(clientCost.output ?? data.cost.outputUsd).toFixed(2)}` + (data.cost.unknownModels.length ? ` · ${t("unknownModel")}：${t("unknownModelInfo")}` : "");
   setCount("#totalTokens", data.totals.total);
   setCount("#todayTokens", data.today.total);
   setCount("#averageTokens", data.insights.averagePerDay);
@@ -616,8 +768,8 @@ $("#trendMode").addEventListener("change", (event) => {
 });
 
 function updateExports() {
-  $$("[data-export]").forEach((link) => { link.href = `/api/export?range=${encodeURIComponent(state.range)}&format=${link.dataset.export}`; });
-  const base = `/api/export?range=${encodeURIComponent(state.range)}`;
+  $$("[data-export]").forEach((link) => { link.href = clientUrl("export") + "&format=" + link.dataset.export; });
+  const base = clientUrl("export");
   $("#exportCsv").href = `${base}&format=csv`;
   $("#exportMd").href = `${base}&format=md`;
   $("#exportJson").href = `${base}&format=json`;
@@ -727,24 +879,7 @@ function renderExtraAnalysis(data, timelineData = data) {
 
 document.fonts.ready.then(scheduleScrollUpdate);
 // Use the sticky header's real lower edge as the reading line.
-const primaryNav = $(".primary-nav");
-const navButtons = [...primaryNav.querySelectorAll("[data-target]")];
 let scrollFrame = 0;
-let navigationTarget = null;
-let navigationTimeout = null;
-function setActiveNavigation(target) {
-  for (const button of navButtons) {
-    const active = button.dataset.target === target;
-    button.classList.toggle("active", active);
-    if (active) {
-      button.setAttribute("aria-current","location");
-    } else button.removeAttribute("aria-current");
-  }
-}
-function releaseNavigation() { navigationTarget = null; clearTimeout(navigationTimeout); scheduleScrollUpdate(); }
-window.addEventListener("wheel", releaseNavigation, {passive:true});
-window.addEventListener("touchstart", releaseNavigation, {passive:true});
-window.addEventListener("scrollend", releaseNavigation);
 function updateScrollState() {
   scrollFrame = 0;
   const header = $(".topbar");
@@ -752,12 +887,7 @@ function updateScrollState() {
   const edge = Math.max(0, header.getBoundingClientRect().bottom) + 18;
   const offset = `${Math.ceil(edge)}px`;
   if (document.documentElement.style.getPropertyValue("--anchor-offset") !== offset) document.documentElement.style.setProperty("--anchor-offset", offset);
-  let active = navButtons[0];
-  for (const button of navButtons) {
-    if (document.getElementById(button.dataset.target).getBoundingClientRect().top <= edge + 12) active = button;
-  }
-  if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 3) active = navButtons.at(-1);
-  setActiveNavigation(navigationTarget || active.dataset.target);
+
 }
 function scheduleScrollUpdate() {
   if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScrollState);
@@ -781,7 +911,10 @@ function render(data) {
   $("#heatHint").textContent = useContextTimeline ? t("recentReference") + t("heatHint") : t("heatHint");
   $("#cacheHint").textContent = useContextTimeline ? t("recentReference") + `${t("cachedInput")} ÷ ${t("input")}` : t("cacheHint");
   $("#cumulativeHint").textContent = useContextTimeline ? t("recentReference") + t("cumulativeHint").split(" · ")[0] : t("cumulativeHint");
-  renderSummary(data); renderLimits(data); renderTrend(data); renderMix(data); renderHeatmap(timelineData); renderHourly(timelineData, useContextTimeline); renderProjectPie(data); renderDaily(data); renderExtraAnalysis(data, timelineData); updateExports(); scheduleScrollUpdate();
+  renderSummary(data);
+  renderClient(data);
+  if (data.source === "codex") renderLimits(data);
+  renderTrend(data); renderMix(data); renderHeatmap(timelineData); renderHourly(timelineData, useContextTimeline); renderProjectPie(data); renderDaily(data); renderExtraAnalysis(data, timelineData); updateExports(); scheduleScrollUpdate();
   updateClock();
   $("#footerStatus").textContent = t("localFile", { time:state.scanTime, count:data.fileCount });
   $("#sourcePath").textContent = (data.sourceDirs || [data.sessionsDir]).join(" · ");
@@ -791,13 +924,14 @@ function render(data) {
     notice.textContent = data.scanWarnings.map((warning) => t(warning.code === "zstd-unavailable" ? "zstdUnavailable" : "scanIncomplete", { n:warning.count })).join(" ");
     notice.classList.remove("hidden");
   }
-  else if (!data.fileCount) { notice.textContent = t("noFiles", { path:data.sessionsDir }); notice.classList.remove("hidden"); }
+  else if (!data.fileCount) { notice.textContent = data.source !== "codex" ? data.app.name + " · " + t("noRecords") : t("noFiles", { path:data.sessionsDir }); notice.classList.remove("hidden"); }
   else notice.classList.add("hidden");
   if (state.motion) refreshInk($(".feature"));
 }
 
 async function refresh({ animate = false, notify = false } = {}) {
   const requestId = ++state.requestId;
+  document.body.classList.toggle("changing-client", state.source !== (state.data?.source || "codex"));
   if (state.controller) state.controller.abort();
   state.controller = new AbortController();
   const button = $("#refresh"); button.classList.toggle("loading", animate); button.disabled = true;
@@ -805,14 +939,15 @@ async function refresh({ animate = false, notify = false } = {}) {
   document.body.setAttribute("aria-busy", "true");
   updateExportAvailability();
   try {
-    const usageRequest = fetch(`/api/usage?range=${encodeURIComponent(state.range)}`, { cache: "no-store", signal: state.controller.signal });
+    if (state.source === "antigravity") loadAgQuota();
+    const usageRequest = fetch(clientUrl("usage"), { cache: "no-store", signal: state.controller.signal });
     const contextRequest = state.range === "1"
-      ? fetch("/api/usage?range=7", { cache: "no-store", signal: state.controller.signal })
+      ? fetch(clientUrl("usage","7"), { cache: "no-store", signal: state.controller.signal })
       : Promise.resolve(null);
     const [response, contextResponse] = await Promise.all([usageRequest, contextRequest]);
     const data = await response.json(); if (!response.ok) throw new Error(data.error || "无法读取用量数据");
     const contextData = contextResponse?.ok ? await contextResponse.json() : null;
-    if (requestId === state.requestId) { state.contextData = contextData; state.motion = animate; hideTooltip(); render(data); state.motion = false; if (notify) showToast(t("syncSuccess")); }
+    if (requestId === state.requestId) { state.contextData = contextData; state.motion = animate; document.body.classList.remove("changing-client"); hideTooltip(); render(data); state.motion = false; if (notify) showToast(t("syncSuccess")); }
   } catch (error) {
     if (error.name === "AbortError" || requestId !== state.requestId) return;
     document.body.classList.remove("is-loading");
@@ -821,7 +956,8 @@ async function refresh({ animate = false, notify = false } = {}) {
     if (!state.data) {
       $("#headerStatus").textContent = t("retryHint");
       $("#costCoverage").textContent = t("waiting");
-    } else if (state.range !== state.data.range) {
+    } else if (state.source !== state.data.source || state.range !== state.data.range) {
+      selectClient(state.data.source);
       // Retain the last verified view, including its selected/exported range.
       state.range = state.data.range;
       $("#rangeSlider").value = String(rangeValues.indexOf(state.range));
@@ -831,7 +967,7 @@ async function refresh({ animate = false, notify = false } = {}) {
     if (notify) showToast(t("refreshFailed", { message:error.message }));
   } finally {
     if (requestId === state.requestId) {
-      document.body.classList.remove("is-updating");
+      document.body.classList.remove("is-updating","changing-client");
       document.body.setAttribute("aria-busy", "false");
       button.classList.remove("loading"); button.disabled = false;
       updateExportAvailability();
@@ -873,16 +1009,7 @@ rangeInput.addEventListener("pointerup", (event) => {
 rangeInput.addEventListener("pointercancel", () => { rangePointer = null; rangeInput.value = String(rangeValues.indexOf(state.range)); updateRangeUI(); });
 rangeInput.addEventListener("input", () => updateRangeUI(Number(rangeInput.value)));
 rangeInput.addEventListener("change", commitRange);
-navButtons.forEach((button) => button.addEventListener("click", () => {
-  hideTooltip();
-  navigationTarget = button.dataset.target;
-  setActiveNavigation(navigationTarget);
-  clearTimeout(navigationTimeout);
-  navigationTimeout = setTimeout(releaseNavigation, 1400);
-  const behavior = reducedMotion.matches ? "instant" : "smooth";
-  if (navigationTarget === "overview") window.scrollTo({ top: 0, behavior });
-  else document.getElementById(navigationTarget).scrollIntoView({ behavior, block: "start" });
-}));
+
 $("#refresh").addEventListener("click", () => refresh({ animate:true, notify:true }));
 function savePreference(key, value) {
   try { localStorage.setItem(`codex-meter:${key}`, value); } catch { /* Preferences still work when storage is unavailable. */ }

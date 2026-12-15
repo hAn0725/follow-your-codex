@@ -491,10 +491,30 @@ function priceSeriesBucket(events) {
   return { estimatedUsd: usd, pricedTokens, unpricedTokens, models };
 }
 
+function combineSnapshots(snapshots) {
+  const result = { source:"total", events:[], sessions:[], sourceDirs:[], scanWarnings:[],
+    fileCount:0, discoveredFileCount:0, compressedFileCount:0, scannedAt:Date.now() };
+  const names = { codex:"Codex", antigravity:"Antigravity", harness:"DeepSeek Harness" };
+  for (const snapshot of snapshots) {
+    const source = snapshot.source || "codex";
+    for (const field of ["fileCount","discoveredFileCount","compressedFileCount"]) result[field] += snapshot[field] || 0;
+    result.sourceDirs.push(...(snapshot.sourceDirs || []));
+    result.scanWarnings.push(...(snapshot.scanWarnings || []));
+    for (const session of snapshot.sessions) result.sessions.push({...session,id:source+"/"+session.id});
+    for (const event of snapshot.events) {
+      if (source === "codex" && isExcludedModel(event.model)) continue;
+      result.events.push({...event,source,combined:true,project:names[source],sessionId:source+"/"+event.sessionId});
+    }
+  }
+  result.events.sort((a,b)=>a.timestamp-b.timestamp);
+  return result;
+}
+
 function buildView(snapshot, range = "30", now = new Date()) {
   const start = rangeStart(range, now);
   const end = now.getTime();
-  const includedEvents = snapshot.events.filter((event) => !isExcludedModel(event.model));
+  const source = snapshot.source || "codex";
+  const includedEvents = source !== "codex" ? snapshot.events : snapshot.events.filter((event) => !isExcludedModel(event.model));
   const selected = includedEvents.filter((event) => event.timestamp >= start && event.timestamp <= end);
   const totals = selected.reduce((sum, event) => addUsage(sum, event.usage), emptyUsage());
   const todayKey = localDateKey(now.getTime());
@@ -620,7 +640,7 @@ function buildView(snapshot, range = "30", now = new Date()) {
     cursor.setDate(cursor.getDate() - 1);
   }
 
-  const cost = estimateCost(selected);
+  const cost = estimateCost(selected, source);
   // Equal elapsed-hour buckets keep exactly 24 hours across midnight and DST.
   // The final bucket includes the endpoint; all earlier buckets are half-open.
   const timeline = range === "1" ? {
@@ -649,7 +669,7 @@ function buildView(snapshot, range = "30", now = new Date()) {
   const costByModel = new Map(cost.models.map((row) => [row.model, row]));
   const models = rank(modelMap).map((row) => {
     const modelCost = costByModel.get(row.name);
-    const price = resolvePrice(row.name);
+    const price = source === "codex" && resolvePrice(row.name);
     return {
       ...row,
       provider: modelCost?.label || price?.label || "未配置价格",
@@ -662,7 +682,8 @@ function buildView(snapshot, range = "30", now = new Date()) {
   });
 
   return {
-    app: { name: "Codex Meter", version },
+    source,
+    app: { name: source === "total" ? "TokenSlip · All clients" : source === "codex" ? "TokenSlip" : source === "harness" ? "DeepSeek Harness" : "Antigravity", version },
     range,
     codexHome: snapshot.codexHome,
     sessionsDir: snapshot.sessionsDir,
@@ -676,7 +697,7 @@ function buildView(snapshot, range = "30", now = new Date()) {
     totals,
     today,
     cost,
-    todayCost: estimateCost(dayEvents.get(todayKey) || []),
+    todayCost: estimateCost(dayEvents.get(todayKey) || [], source),
     daily,
     timeline,
     hourly: hourMap,
@@ -716,3 +737,5 @@ module.exports = {
   readUsage,
   usageDelta,
 };
+
+module.exports.combineSnapshots = combineSnapshots;
