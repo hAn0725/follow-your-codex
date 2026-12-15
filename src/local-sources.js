@@ -92,7 +92,32 @@ function antigravity(file) {
 }
 
 const cache = new Map();
-function scanLocal(source, home = require("node:os").homedir()) {
+const loaded = new Set();
+function restore(file) {
+  if (!file || loaded.has(file)) return;
+  loaded.add(file);
+  try {
+    const entries = JSON.parse(fs.readFileSync(file,"utf8"));
+    for (const [key, item] of entries) {
+      if (Array.isArray(item?.rows) && item.rows.every(row => typeof row?.model === "string" && row.usage)) cache.set(key,item);
+    }
+  } catch { /* Rebuild absent or damaged cache from source files. */ }
+}
+function persist(file, current) {
+  const temp = file + "." + require("node:crypto").randomUUID() + ".tmp";
+  try {
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    const entries = [...current].filter(key=>cache.has(key)).map(key=>[key,cache.get(key)]);
+    fs.writeFileSync(temp,JSON.stringify(entries),{mode:0o600});
+    fs.renameSync(temp,file);
+  } catch {
+    try { fs.unlinkSync(temp); } catch { /* optional cache */ }
+  }
+}
+function scanLocal(source, home = require("node:os").homedir(), cacheDir) {
+  const fileCache = cacheDir && path.join(cacheDir,source+"-usage-v1.json");
+  restore(fileCache);
+  let dirty = false;
   const flash = source === "harness";
   const dirs = flash ? [path.join(home, ".dsh", "sessions")] :
     ["antigravity", "antigravity-cli"].map(dir => path.join(home, ".gemini", dir, "conversations"));
@@ -107,8 +132,9 @@ function scanLocal(source, home = require("node:os").homedir()) {
       try {
         const stat = fs.statSync(file);
         const wal = !flash && fs.statSync(file + "-wal", { throwIfNoEntry: false });
-        const stamp = [stat.size, stat.mtimeMs, wal?.size, wal?.mtimeMs].join("/");
+        const stamp = [stat.size, stat.mtimeMs, stat.ctimeMs, wal?.ctimeMs, wal?.size, wal?.mtimeMs].join("/");
         if (cache.get(file)?.stamp !== stamp) {
+          dirty = true;
           cache.set(file, { stamp, rows: flash ? harness(file) : antigravity(file) });
         }
         const id = flash ? path.basename(path.dirname(file)) : path.basename(file, ".db");
@@ -122,10 +148,11 @@ function scanLocal(source, home = require("node:os").homedir()) {
           if (event.modelId && !event.model.startsWith("Model ")) models.set(event.modelId, event.model);
           events.push({ source, sessionId:id, project, ...event });
         }
-      } catch { failures++; cache.delete(file); }
+      } catch { failures++; dirty = true; cache.delete(file); }
     }
   }
-  for (const file of cache.keys()) if (!current.has(file) && dirs.some(dir => file.startsWith(dir + path.sep))) cache.delete(file);
+  for (const file of cache.keys()) if (!current.has(file) && dirs.some(dir => file.startsWith(dir + path.sep))) { cache.delete(file); dirty = true; }
+  if (dirty && fileCache) persist(fileCache,current);
   for (const event of events) if (event.model.startsWith("Model ") && models.has(event.modelId)) event.model = models.get(event.modelId);
   events.sort((a,b) => a.timestamp - b.timestamp);
   return { source, events, sessions, sourceDirs:dirs, sessionsDir:dirs[0], scannedAt:Date.now(),

@@ -157,12 +157,14 @@ function startServer(options = parseArgs(process.argv.slice(2))) {
     const source = url.searchParams.get("source") || "codex";
     if (!["codex","antigravity","harness"].includes(source)) throw Error("Invalid source");
     if (!scanners.has(source)) scanners.set(source, createWorkerScan(source));
-    return scanners.get(source).getSnapshot();
+    return scanners.get(source).getSnapshot(url.searchParams.get("sync") === "1" || url.pathname === "/api/export");
   }
   function createWorkerScan(source) {
     let scannerWorker = null, pendingScan = null, scanPromise = null;
-    async function scan() {
+    let last, expires = 0;
+    async function scan(force = false) {
       if (scanPromise) return scanPromise;
+      if (!force && Date.now() < expires) return last;
       if (!scannerWorker) {
         const worker = new Worker(path.join(ROOT, "src", "scanner-worker.js"), {
           workerData: { codexHome:options.codexHome, persistentCacheDir:options.persistentCacheDir ?? path.join(os.tmpdir(), "codex-meter-cache") },
@@ -188,7 +190,8 @@ function startServer(options = parseArgs(process.argv.slice(2))) {
         pendingScan = { resolve, reject, worker:scannerWorker };
         scannerWorker.postMessage(source === "codex" ? "scan" : source);
       }).then((snapshot) => {
-        latestSnapshot = snapshot;
+        latestSnapshot = last = snapshot;
+        expires = Date.now() + 25000;
         return snapshot;
       }).finally(() => {
         scanPromise = null;
@@ -198,6 +201,7 @@ function startServer(options = parseArgs(process.argv.slice(2))) {
     return { getSnapshot: scan, close: () => scannerWorker?.terminate() };
   }
 
+  let combined;
   async function report(url, range) {
     if (url.searchParams.get("source") === "total") {
       const sources = ["codex","antigravity","harness"];
@@ -206,7 +210,10 @@ function startServer(options = parseArgs(process.argv.slice(2))) {
         query.searchParams.set("source", source);
         return getSnapshot(query);
       }));
-      return buildView(require("./src/codex-scanner").combineSnapshots(snapshots), range);
+      if (!combined || snapshots.some((value,i)=>value !== combined.inputs[i])) {
+        combined = { inputs:snapshots, snapshot:require("./src/codex-scanner").combineSnapshots(snapshots) };
+      }
+      return buildView(combined.snapshot, range);
     }
     const snapshot = await getSnapshot(url);
     const view = buildView(snapshot, range);
@@ -294,6 +301,9 @@ function startServer(options = parseArgs(process.argv.slice(2))) {
     console.log(`TokenSlip is running at ${url}`);
     console.log("Reading local Codex session metadata.");
     console.log("Press Ctrl+C to stop.");
+    if (options.desktop && !options.noOpen) {
+      for (const source of ["codex","antigravity","harness"]) getSnapshot(new URL(url + "/?source=" + source)).catch(()=>{});
+    }
     if (!options.noOpen) openBrowser(url);
     if (options.desktop) scheduleExit(options.startupGraceMs ?? 120000);
   });

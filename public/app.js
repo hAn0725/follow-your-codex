@@ -277,7 +277,7 @@ function renderStamp(scannedAt) {
 }
 
 const clients = { total:"All clients", codex:"Codex", antigravity:"Antigravity", harness:"DeepSeek Harness" };
-state.source = "codex";
+state.source = "total";
 function selectClient(source) {
   state.source = source;
   $$(".clients button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.client === source)));
@@ -931,7 +931,7 @@ function render(data) {
 
 async function refresh({ animate = false, notify = false } = {}) {
   const requestId = ++state.requestId;
-  document.body.classList.toggle("changing-client", state.source !== (state.data?.source || "codex"));
+  document.body.classList.toggle("changing-client", state.source !== (state.data?.source || "total"));
   if (state.controller) state.controller.abort();
   state.controller = new AbortController();
   const button = $("#refresh"); button.classList.toggle("loading", animate); button.disabled = true;
@@ -940,7 +940,7 @@ async function refresh({ animate = false, notify = false } = {}) {
   updateExportAvailability();
   try {
     if (state.source === "antigravity") loadAgQuota();
-    const usageRequest = fetch(clientUrl("usage"), { cache: "no-store", signal: state.controller.signal });
+    const usageRequest = fetch(clientUrl("usage") + (notify ? "&sync=1" : ""), { cache: "no-store", signal: state.controller.signal });
     const contextRequest = state.range === "1"
       ? fetch(clientUrl("usage","7"), { cache: "no-store", signal: state.controller.signal })
       : Promise.resolve(null);
