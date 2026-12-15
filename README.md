@@ -1,138 +1,101 @@
 # TokenSlip
 
-一个本地运行的 Token 用量仪表盘。使用 TokenSlip 快捷方式，点击顶部客户端名称切换。三个客户端可分别统计、估算和导出。顶部「汇总」按同一时间范围合并用量、趋势和每日明细，美元费用按各自单价计算后相加，订阅额度保持独立。
+**把 Codex、Antigravity 和 DeepSeek Harness 的用量，汇成一张本地小票。**
 
-- **Codex** 仍只统计 GPT / Codex，保留原有额度状态和计价。
-- **Antigravity** 读取 ~/.gemini 下 antigravity 和 antigravity-cli 的 conversations/*.db。只查询 steps.metadata 和 gen_metadata，按请求标识去重。按已知模型的公开 API 价格估算等值费用，未定价模型只统计用量。打开该视图时使用本机已登录的 agy 联网查询官方 5 小时和周额度，按模型组展示剩余量和本地重置时间。无法查额不影响本地统计。旧版 .pb 文件不在统计范围内。字段参考 [Antigravity Usage](https://github.com/Sethu-madhav/antigravity-usage)。
-- **DeepSeek Harness** 从 ~/.dsh/sessions 读取会话 JSONL 和 Zstandard 压缩日志。只提取 Flash 系列助手回复的模型、用量、时间、去重标识和项目名。各版本按 [当前 Flash 参考价](https://api-docs.deepseek.com/quick_start/pricing/) 折算，按 UTC 工作日峰谷区分，未扣除中国节假日，非历史实付金额。
+打开首页即可查看三个客户端一共用了多少 Token、按 API 参考价折合多少钱。切到单个客户端，还能查看模型用量、缓存命中率和额度重置时间。
 
-OpenDesign 优先读取 [dsh-od-quota](https://github.com/WuWei-Peng/dsh-od-quota) 在桌面版 DSH 中保存的工作区额度快照。面板刷新时同步，不访问密钥。超过 3 分钟标记为上次读数，跨过重置时间或快照不可用时回退到本机估算。
+[快速启动](#快速启动) · [统计范围](#统计范围) · [用量与费用](#用量与费用) · [常见问题](#常见问题) · [更新记录](CHANGELOG.md)
 
-本机估算仅包括本机 Harness 中渠道明确为 opendesign 的 Flash 请求，按 [套餐规则](https://open-design.ai/zh/help/billing/) 区分标准和 Eco。默认 Go，可切换套餐。5 小时滚动释放，未设置周重置时间时按最近 7 天估算。填入控制台的周重置时间后按固定周计算。套餐和时间保存在当前浏览器中。其他设备、其他模型的消耗会使实际余量更低。
+![TokenSlip 浅色汇总页，左侧为 30 天用量趋势，右侧为分类用量和 API 等值费用小票](docs/overview.png)
 
-启动默认打开汇总，三个客户端并行扫描。切换页面时最多复用 25 秒内的扫描结果，手动同步和导出会重新扫描。日志在本机解压解析，回复和提示词正文不进入统计结果及导出。建议使用 Node.js 24 或更新版本。
+> 两张截图均由真实界面加载模拟数据生成。金额为 API 等值估算，实际扣费以服务商账单为准。
 
-TokenSlip 支持 GPT-6.3 Astra、GPT-6.2 Sol 和 GPT-6.2 Astra，并按 Codex 与 ChatGPT Work 本地日志中的回合归属统计用量。
+## 快速启动
 
-它读取 Codex 保存在 `~/.codex/sessions` 与 `~/.codex/archived_sessions` 中的 JSONL 会话元数据，展示 Token 使用趋势、输入/缓存/输出构成、5 小时与周额度窗口、上下文占用、项目消耗占比、模型缓存效率、每日明细和时间分布。它不会使用对话正文，不需要 API Key，不修改 Codex 配置，也不会发送遥测。
+准备 [Node.js 24 或更高版本](https://nodejs.org/)。TokenSlip 没有第三方运行时依赖，克隆后无需执行 `npm install`。
 
-## 特点
-
-- 零第三方运行时依赖：使用 Node.js 24+，原生支持 Zstandard 压缩历史日志
-- 本地网页仪表盘，仅监听 `127.0.0.1`
-- 1 天为截至当前时刻的滚动 24 小时，趋势按小时展示；7 天、30 天和全部历史按自然日展示
-- 非缓存输入、缓存输入、输出与推理 Token 构成，趋势图可切换 Token 用量和估算费用
-- Codex 额度余量、重置时间和使用进度
-- 日均、周期环比、活跃天数、连续活跃、高峰日期和 30 日趋势预测
-- 星期 × 小时活跃热力图，快速发现高消耗时段
-- 项目消耗占比、模型缓存效率与每日用量明细，支持 GPT-6.3 Astra 及已有 GPT / Codex 模型
-- CSV、Markdown 与 JSON 本地导出
-- 文件级本地元数据缓存，自动刷新及重新启动时只重读发生变化的日志
-- 损坏或正在写入的 JSONL 行会被安全忽略
-
-## 设计取舍
-
-首页采用 [Thermal Receipt](https://github.com/Yunshiro/yunn-design/blob/main/systems/thermal-receipt/DESIGN.md) 风格。左侧展示用量或估算费用趋势，右侧小票逐项列出非缓存输入、缓存输入和输出。条码仅编码本地同步时间。手机上小票排在趋势图上方。
-
-Codex 视图仅统计 GPT / Codex 的 Token 与美元 API 等值花费。DeepSeek、MiMo、GLM、Qwen、`openrouter/stealth-union-alpha` 及无法识别模型名的用量会在进入仪表盘统计、排行、趋势与导出前过滤。API 等值花费按模型的非缓存输入、缓存输入和输出分别计算；标准短上下文参考单价核对于 2026-10-03，来源为 OpenAI 官方价格页。GPT-6 Astra、GPT-6 Sol、GPT-6.1 Sol、GPT-6 Luna 已使用对应规则。不包含阶梯长上下文、快速模式、工具附加费、活动优惠或区域附加费；有模型名但缺少单价的记录只计入用量。计价规则位于 src/pricing.js。
-
-GPT-6.1 Terra 的标准短上下文价格于 2026-10-27 单独核对：[输入 $1、缓存输入 $0.05、输出 $5 / 百万 Token](https://developers.openai.com/api/docs/models/gpt-6.1-terra)。这仍是 API 等值参考，并非订阅实付费用。
-
-以下为标准短上下文参考单价，单位为美元 / 百万 Token。GPT-6.3 Astra 于 2026-12-12 核对，GPT-6.2 系列于 2026-11-26 核对。
-
-| 模型 | 非缓存输入 | 缓存输入 | 输出 |
-| --- | ---: | ---: | ---: |
-| [GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/#pricing-and-availability) | $8.00 | $0.40 | $40.00 |
-| [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | $2.00 | $0.10 | $10.00 |
-| [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | $8.00 | $0.40 | $40.00 |
-
-`codex-auto-review` 是 Codex 的内部自动审查路由。它没有公开的路由专属单价，因此仪表盘以 GPT-5.3-Codex 标准 API 单价作“代理估算”并明确标记；这不是自动审查的实付账单。
-
-v0.4 综合参考了 HUSSEL 的简洁侧栏与额度优先布局、Codex Usage Desktop 的多维明细和导出能力，以及 CodexScope 的时间分桶与累计差分思路。实现仍保持单进程、零第三方运行时依赖，不引入代理、账号登录、云同步或不可验证的订阅费用换算。
-
-## Windows 使用
-
-桌面快捷方式 **TokenSlip** 使用无窗口启动器，不显示 CMD。运行 `install-desktop.ps1` 可创建或更新此快捷方式。脚本会按 `codex-meter.ico` 的内容哈希命名图标，保存到 `%LOCALAPPDATA%\TokenSlip\icons\`，避免 Windows 继续显示旧图标。原来的 **Follow Your Codex - Token Meter** 快捷方式会保留。关闭该次服务的最后一个仪表盘页面后约 8 秒自动退出；刷新和多个页面受到保护。后台页面通过持续连接保活，若浏览器崩溃或丢弃页面、连接断开，也会触发退出。启动后两分钟内未成功打开页面会自动退出。
-
-此行为仅适用于桌面快捷方式（或 `node server.js --desktop`）启动的服务。之前从命令窗口启动的旧服务仍需手动关闭一次。
-
-双击 `start-codex-meter.cmd`（旧的 `start-follow-your-codex.cmd` 仍可使用）。浏览器会自动打开：
-
-```text
-http://127.0.0.1:17321
-```
-
-也可以从终端运行：
-
-```powershell
+```sh
+git clone https://github.com/hAn0725/follow-your-codex.git
+cd follow-your-codex
 npm start
 ```
 
-如果 Codex 数据不在默认位置：
+浏览器会自动打开汇总页。默认地址为 `http://127.0.0.1:17321`，端口被占用时请查看终端打印的地址。按 `Ctrl+C` 停止服务。
+
+**Windows 桌面快捷方式**　也可以[下载 ZIP](https://github.com/hAn0725/follow-your-codex/archive/refs/heads/main.zip)，解压到固定位置，在项目目录打开 PowerShell 并运行：
 
 ```powershell
-node server.js --codex-home "D:\path\to\.codex"
+.\install-desktop.ps1
 ```
 
-指定端口或不自动打开浏览器：
+双击桌面上的 **TokenSlip** 即可无窗口启动。关闭最后一个仪表盘标签页约 8 秒后，服务自动退出。这个行为仅适用于桌面启动模式。
 
-```powershell
-node server.js --port 18080 --no-open
-```
+## 统计范围
 
-## 界面版本
+| 视图 | 计入的用量 | 5 小时与 7 天额度 |
+| --- | --- | --- |
+| **汇总** | 同一时间范围内三端的 Token、费用与客户端占比 | 各端订阅分开显示，不合并百分比 |
+| **Codex** | GPT / Codex 活动及归档会话，包括没有工作目录的记录 | 取最近一次含 `rate_limits` 的本地记录 |
+| **Antigravity** | 桌面端和 CLI 的数据库记录，按请求标识去重 | 通过已登录的 `agy` 联网查询，按模型组显示 |
+| **DeepSeek Harness** | 仅 DeepSeek Flash 系列，包括版本号、日期后缀和 Eco 变体 | 优先读取 [dsh-od-quota](https://github.com/WuWei-Peng/dsh-od-quota) 的工作区快照，缺失时显示本机估算 |
 
-- 新首页：`http://127.0.0.1:17321/`
-- 当前版本只维护新版界面；旧 `/classic/` 地址跳转到首页，不再捆绑经典版源码。
-- 已发布的 `v0.6.0` 和 `baseline-0.5.1-20261026` 标签保留历史版本。
+<details>
+<summary>OpenDesign 额度为什么和 Flash 用量对不上？</summary>
 
-界面迭代不修改或复制 Codex 会话日志。
+插件显示整个工作区的共享额度，图表只统计本机 Harness 的 Flash 用量。其他成员、设备或工具也可能消耗工作区额度。
 
-## 已验证的 Codex 兼容性
+快照超过 3 分钟会标记为上次读数。跨过重置时间或快照不可用时，面板仅用明确标为 `opendesign` 的 Flash 请求估算，按[套餐规则](https://open-design.ai/zh/help/billing/)区分标准和 Eco。默认套餐为 Go，可在面板切换。未设置周重置时间时按最近 7 天滚动估算，填入控制台的重置时间后按固定周计算。
 
-2026-11-26 使用 Windows 桌面客户端（应用包 `26.1120.6357.0`）产生的 Codex 与 ChatGPT Work 本地日志验证，日志中的运行时版本包含 `0.171.0-alpha.13.2`。扫描活动与归档目录中的 `.jsonl` 和 `.jsonl.zst`，回合上下文晚于用量记录时仍按回合 ID 归属。没有工作目录的会话也计入总量。
+</details>
 
-GPT-6.2 Sol 使用真实本地用量验证。GPT-6.2 Astra 使用官方模型 ID、价格和自动化测试验证。计量范围以本机可读取的 Codex 会话日志为准，普通 ChatGPT 对话及只保存在云端的用量不在此范围内。
+## 用量与费用
 
-## 数据口径
+- **找出用量高峰**　选择「1 天」查看截至当前的滚动 24 小时。7 天、30 天和全部历史按本地自然日统计。趋势图可在 Token 和费用之间切换。
+- **比较客户端**　下图中 Codex 占总用量的 52%，三个客户端合计在 21 点用量最高。切到某一端，可进一步查看模型和每日明细。
+- **保存记录**　按当前客户端和时间范围导出 CSV、Markdown 或 JSON。界面支持中英文和深浅主题。
 
-“1 天”采用 `[当前时刻 − 24 小时, 当前时刻]`，按 24 个连续的一小时时段统计趋势，无用量时段补零。图中标注起止时间，悬停显示每一时段的精确范围。顶部总量、项目占比、模型统计及导出使用同一窗口；“今日消耗”仍表示本地今天零点以来的用量，每日明细保留自然日期。1 天视图下的热力图、缓存日趋势和累计分析仍明确标注“最近 7 天参考”。
+![TokenSlip 深色趋势分析，显示星期与小时热力图、24 小时用量分布及三个客户端的消耗占比](docs/activity.png)
 
-v0.5.1 同时读取 `.jsonl` 和更新后压缩保存的 `.jsonl.zst` 历史记录，原始文件保持只读。解压或读取失败会在页面提示统计不完整，不再静默忽略。压缩与未压缩的同一会话副本会去重。首次全量扫描需解压历史文件，后续刷新复用文件缓存。
+### 如何读懂小票
 
-三个客户端均在系统临时目录的 `codex-meter-cache` 下保存解析后的用量元数据，用于跨进程复用。缓存包含会话 ID、项目目录末级名称、模型、时间戳、Token 数量及额度等信息，不包含提示词、回复或工具输出。每次扫描都会按文件大小及修改、变更时间校验；缓存不可用或损坏时回退读取源日志。可删除该缓存目录，下一次启动会重新扫描。首次建立缓存仍需读取全部历史；扫描在线程中进行，不阻塞页面资源和连接。
+总量由 **非缓存输入 + 缓存输入 + 输出** 构成。推理 Token 已包含在输出中，不重复相加。费用按各自模型的三类单价分别计算，再汇总美元金额。未定价的用量不计入金额。
 
-v0.5.0 兼容新版 `token_usage_record`。按回合优先使用其逐次 `usage`，旧回合回退到 `token_count`，避免将两种格式的不同累计基准混算。响应 ID 用于新版记录去重；同一会话的分段日志会合并，归档副本不会重复累加。活动会话与归档会话均参与全部历史统计。
+| 客户端 | 估算依据 |
+| --- | --- |
+| Codex | 已匹配模型的 API 参考价。`codex-auto-review` 使用 GPT-5.3-Codex 作为代理估算 |
+| Antigravity | 已配置的 Gemini 和 Claude 单价。Flash-N 参考 Flash |
+| DeepSeek Harness | Flash 各版本统一按[参考价](https://api-docs.deepseek.com/quick_start/pricing/)及记录时间折算，按 UTC 工作日区分峰谷，未扣除中国法定节假日 |
 
-v0.6.3 更新缓存格式，升级后第一次打开会在后台重建缓存。后续启动继续使用缓存加速。
+具体模型映射和单价见 [src/pricing.js](src/pricing.js)。30 日预测使用最近 7 个自然日的日均用量乘以 30。
 
-如果历史记录未显示，请先选择“全部”，确认 `--codex-home` 指向原 Codex 数据目录。此工具只能统计磁盘上仍存在的用量记录，无法还原已删除或未同步到本机的记录。
+## 常见问题
 
-Codex 的 `token_count` 事件通常同时包含单次用量和会话累计用量。TokenSlip 优先使用累计值的差分，首次事件使用单次用量作为回退，从而避免把同一会话的累计快照重复相加。
+**历史记录少了，先查哪里？**
 
-缓存 Token 通常已经包含在输入 Token 中，因此构成图展示“非缓存输入 + 缓存输入 + 输出”；推理输出单独列出，不重复加入总量。
+先选择「全部」，再确认对应目录仍保留本机记录。已删除、未同步或未记录的用量无法从本机恢复。
 
-额度数据来自最近一次包含 `rate_limits` 的本地 Codex 事件，因此与最后一次 Codex 活动一样新。该工具不会读取 `auth.json` 或请求 OpenAI/ChatGPT 接口。
+| 客户端 | 默认读取位置 |
+| --- | --- |
+| Codex | `~/.codex/sessions`、`~/.codex/archived_sessions` |
+| Antigravity | `~/.gemini/antigravity/conversations`、`~/.gemini/antigravity-cli/conversations` 下的 `.db` 文件，暂不支持旧版 `.pb` |
+| DeepSeek Harness | `~/.dsh/sessions` 下的 JSONL 和 Zstandard 压缩日志 |
 
-“30 日趋势预测”按最近 7 个自然日的平均 Token 推算，只用于观察消耗趋势，不代表账单金额或官方套餐额度。热力图、活跃时段和周期环比均使用本机时区。
+Codex 数据放在其他位置时，可运行 `node server.js --codex-home "D:\path\to\.codex"`。扫描器优先采用逐次 `token_usage_record`，旧回合回退到 `token_count` 累计差分，避免两套记录重复计入。
 
-## 隐私
+**为什么第一次打开较慢？**
 
-解析器只处理以下元数据记录：
+首次运行需要解析已有历史。之后启动时并行扫描三个客户端，只重新解析变化的文件。切换页面最多复用 25 秒内的扫描结果；点击「同步」或导出会重新扫描。
 
-- `session_meta`：仅使用会话 ID 和工作目录的最后一级名称
-- `turn_context`：仅使用模型名和工作目录的最后一级名称
-- `event_msg/token_count`：仅使用 Token、上下文和额度元数据
-- `token_usage_record`：仅使用逐次 Token 与响应 ID，用于兼容与去重
+**Antigravity 有用量却没有额度？**
 
-提示词、回复、工具输出和文件内容事件会被直接忽略。仪表盘服务器只绑定本机回环地址。
+本机历史统计和在线查额独立运行。可在终端执行 `agy usage --json` 检查登录和网络。客户端未返回有效的重置时间时，面板会显示未知。
 
-## 测试
+## 隐私与本地存储
 
-```powershell
-npm test
-```
+服务仅监听 `127.0.0.1`。统计本地用量无需 API Key。打开 Antigravity 视图时会调用本机 CLI 查询在线额度。OpenDesign 插件读数来自桌面版 DSH 保存的快照。
 
-## 开源说明
+系统临时目录的 `codex-meter-cache` 保存解析后的统计元数据。缓存及报告不包含提示词、回复正文或工具输出。**公开分享导出文件前，请检查项目名、会话标识和本机路径。**
 
-本项目采用 MIT License。v0.2 综合研究了 HUSSEL、Codex Usage Desktop 和 CodexScope 的信息架构与统计功能，并保持独立、零依赖实现；完整致谢见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+## 开发与许可
+
+运行 `npm test` 执行测试。项目采用 [MIT 许可证](LICENSE)。Antigravity 数据字段参考 [Antigravity Usage](https://github.com/Sethu-madhav/antigravity-usage)，更多致谢见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
